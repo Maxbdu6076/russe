@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Русский">
+<meta name="theme-color" content="#1c3ed1">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png" type="image/png">
+<title>Apprendre le russe – flashcards, répétition espacée, voix</title>
+<style>
+:root{--bg:#f4f6fc;--ink:#10152e;--mute:#59607a;--card:#ffffff;--line:#dce2f3;--accent:#b3261e;--blue:#1c3ed1;--ok:#2e7d4f;--warn:#b26a00;--back:#1c3ed1}
+@media (prefers-color-scheme:dark){:root{--bg:#161514;--ink:#f1ede6;--mute:#a39d93;--card:#232120;--line:#37342f;--accent:#ff7a70;--blue:#7fb0ff;--ok:#6fd09a;--warn:#f0b35a;--back:#2a4a78}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+button{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{max-width:560px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 14px calc(92px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:baseline;margin:2px 0 12px}
+h1{font-size:1.2rem;margin:0}h1 span{font-weight:400;color:var(--mute);font-size:.85rem;margin-left:6px}
+#streak{font-size:.85rem;color:var(--warn);font-weight:600}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:5}
+.tabs button{flex:1;border:0;background:none;padding:6px 1px;font-size:.64rem;color:var(--mute);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabs button b{font-size:1.25rem;font-weight:400;line-height:1}
+.tabs button[aria-current="true"]{color:var(--blue);font-weight:700}
+#toast{position:fixed;left:14px;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));background:#222;color:#fff;border-radius:12px;padding:10px 14px;font-size:.85rem;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9;max-width:532px;margin:0 auto}
+#toast.on{opacity:1}
+</style>
+<div class="app">
+<header><h1>Русский<span>Apprendre le russe</span></h1><div id="streak"></div></header>
+<main id="view"></main>
+</div>
+<nav class="tabs" id="tabs">
+<button data-tab="home" aria-current="true"><b>🧠</b>Réviser</button>
+<button data-tab="gram"><b>📘</b>Grammaire</button>
+<button data-tab="browse"><b>🃏</b>Cartes</button>
+<button data-tab="quiz"><b>✍️</b>Quiz</button>
+<button data-tab="method"><b>📖</b>Méthode</button>
+<button data-tab="settings"><b>⚙️</b>Réglages</button>
+</nav>
+<div id="toast" role="status"></div>
+
+<style>
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.box h2{font-size:1rem;margin:0 0 8px}
+.muted{color:var(--mute);font-size:.88rem}
+.big{font-size:2rem;font-weight:700;line-height:1.1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin:6px 0 12px}
+.stats div{background:var(--bg);border-radius:12px;padding:10px 4px}
+.stats b{display:block;font-size:1.5rem}.stats span{font-size:.75rem;color:var(--mute)}
+.btn{display:block;width:100%;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px 10px;font-size:1rem;cursor:pointer;text-align:center}
+.btn.main{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+@media (prefers-color-scheme:dark){.btn.main{color:#0d1b2e}}
+.btn.ghost{background:none}a.btn{text-decoration:none;color:inherit}
+.btn.sm{display:inline-block;width:auto;padding:9px 14px;font-size:.9rem;border-radius:12px}
+.btn[disabled]{opacity:.5;cursor:default}
+.btn.danger{border-color:var(--accent);color:var(--accent)}
+.row{display:flex;gap:8px;margin:8px 0}.row>*{flex:1}
+.prog{height:8px;background:var(--line);border-radius:8px;overflow:hidden}.prog i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
+.th{display:grid;grid-template-columns:1fr 90px;gap:4px 10px;align-items:center;font-size:.88rem;margin:8px 0}
+.th small{color:var(--mute)}
+.link{border:0;background:none;color:var(--blue);cursor:pointer;padding:4px;font-size:.9rem}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-size:.88rem;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+@media (prefers-color-scheme:dark){.chip[aria-pressed="true"]{color:#0d1b2e}}
+</style>
+<style>
+.scene{perspective:1200px;margin:8px 0 10px}
+.card{position:relative;width:100%;height:370px;transform-style:preserve-3d;transition:transform .45s;cursor:pointer}
+.card.flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:20px;border:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:34px 18px 26px;gap:8px;text-align:center;overflow:auto;box-shadow:0 6px 20px rgba(0,0,0,.08)}
+.face.back{transform:rotateY(180deg);background:var(--back);color:#fff;border-color:transparent}
+.face.full{transform:none;background:var(--card);color:var(--ink)}
+.tag{position:absolute;top:12px;left:0;right:0;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.back .tag{color:rgba(255,255,255,.7)}
+.ru{font-size:2.4rem;font-weight:700;line-height:1.2;word-break:break-word}
+.ru.xl{font-size:3.6rem}
+.pron{font-size:1.2rem;color:var(--accent);font-weight:600}
+.back .pron{color:#ffd9a8}
+.fr{font-size:1.7rem;font-weight:700;line-height:1.25}
+.note,.ex{font-size:.9rem;color:var(--mute)}.back .note,.back .ex{color:rgba(255,255,255,.85)}
+.ex{font-weight:600}
+.hint{position:absolute;bottom:10px;left:0;right:0;font-size:.72rem;color:var(--mute)}.back .hint{color:rgba(255,255,255,.6)}
+.echo{min-height:22px;text-align:center;font-size:.9rem;color:var(--warn);font-weight:600}
+.grade{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.grade button{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 2px;cursor:pointer;font-size:.9rem;font-weight:600}
+.grade button small{display:block;font-weight:400;font-size:.68rem;color:var(--mute);margin-top:2px}
+.g1{border-color:var(--accent)!important;color:var(--accent)}.g2{color:var(--warn)}.g3{color:var(--ok)}.g4{color:var(--blue)}
+.opt{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:13px 14px;margin:8px 0;cursor:pointer;font-size:1rem}
+.opt.ok{border-color:var(--ok);background:rgba(46,125,79,.14)}.opt.bad{border-color:var(--accent);background:rgba(179,38,30,.12)}
+.field{width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:12px;font-size:1.3rem}
+.kb{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}.kb button{flex:0 0 calc(12.5% - 5px);border:1px solid var(--line);background:var(--card);border-radius:8px;padding:9px 0;font-size:1.05rem;cursor:pointer}
+.seg{display:flex;gap:6px}.seg button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 4px;cursor:pointer;font-size:.9rem}
+.seg button[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+@media (prefers-color-scheme:dark){.seg button[aria-pressed="true"]{color:#0d1b2e}}
+.set{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.set:first-of-type{border-top:0}
+.sw{flex:0 0 auto;width:50px;height:30px;border-radius:16px;border:0;background:var(--line);position:relative;cursor:pointer}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.sw[aria-pressed="true"]{background:var(--ok)}.sw[aria-pressed="true"]::after{left:23px}
+textarea.field{font-size:.8rem;height:90px;font-family:ui-monospace,monospace}
+.doc h3{font-size:.98rem;margin:16px 0 4px}.doc p,.doc li{font-size:.92rem;margin:4px 0}.doc ul,.doc ol{padding-left:20px;margin:4px 0}
+.doc a{color:var(--blue)}.doc table{width:100%}.gt{width:100%;border-collapse:collapse;font-size:.85rem;margin:8px 0}.gt th,.gt td{border:1px solid var(--line);padding:6px;text-align:left}.gt th{background:var(--bg)}.lesson{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;cursor:pointer}.exr{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.ru2{font-size:1.15rem}.cloud{font-size:.8rem;color:var(--mute);margin:0 2px 10px}.vt{white-space:pre-wrap;font-size:.8rem;color:var(--mute);margin:8px 0}.tagl{display:inline-block;font-size:.68rem;border-radius:6px;padding:1px 6px;background:var(--line);color:var(--mute);margin-left:4px}
+</style>
+<script>
+"use strict";
+/* ===================== DONNÉES ===================== */
+const AL1="Alphabet 1 · Lettres amies",AL2="Alphabet 2 · Faux amis",AL3="Alphabet 3 · Nouvelles lettres",AL4="Alphabet 4 · Signes et sons spéciaux";
+const ALPHA=[AL1,AL2,AL3,AL4];
+const GR=["Grammaire 1 · Phrases simples","Grammaire 2 · Le genre","Grammaire 3 · Le pluriel","Grammaire 4 · Mon, ton, notre","Grammaire 5 · Les adjectifs","Grammaire 6 · Non et questions","Grammaire 7 · Le présent","Grammaire 8 · Passé et futur","Grammaire 10 · Les cas en situation"];
+const OTHER=["Mots que vous savez lire","Salutations","Politesse","Se présenter","Questions","Nombres","Mots essentiels"].concat(GR,["Jours et temps","Restaurant et courses","Déplacements","Expressions utiles"]);
+/* [thème, russe (' = accent tonique), prononciation (accent en MAJUSCULES), français, note, exemple, texte lu] */
+const RAW=[
+[AL1,"А а","a","Comme le « a » de « papa »","Même forme que le A français.","ма'ма [MA-ma] — maman","мама"],
+[AL1,"К к","k","Comme le « k » de « kilo »","Même forme que le K.","кот [KOT] — chat","кот"],
+[AL1,"М м","m","Comme le « m » de « maman »","Même forme que le M.","метро' [mit-RÔ] — métro","метро"],
+[AL1,"О о","o (accentué) · a (sans accent)","Comme le « o » de « mot » sous l'accent ; sans accent, il sonne « a »","Même forme que le O. Piège : молоко se dit ma-la-KÔ.","молоко' [ma-la-KÔ] — lait","молоко"],
+[AL1,"Т т","t","Comme le « t » de « table »","Même forme que le T.","такси' [tak-SI] — taxi","такси"],
+[AL2,"В в","v","Comme le « v » de « vélo »","Piège : ressemble au B, mais se lit V.","вода' [va-DA] — eau","вода"],
+[AL2,"Е е","yé","Comme « yé » de « yéti » (sans accent : presque « yi »)","Ressemble au E, mais ajoute un petit « y » devant.","нет [NIÉT] — non","нет"],
+[AL2,"Н н","n","Comme le « n » de « nez »","Piège : ressemble au H, mais se lit N.","нос [NÔS] — nez","нос"],
+[AL2,"Р р","r (roulé)","Un « r » roulé, comme en espagnol ou en italien","Piège : ressemble au P, mais se lit R.","рестора'н [ris-ta-RANE] — restaurant","ресторан"],
+[AL2,"С с","s","Toujours « s » dur, comme dans « sac »","Piège : ressemble au C, mais se lit toujours S.","суп [SOUP] — soupe","суп"],
+[AL2,"У у","ou","Comme « ou » dans « loup »","Piège : ressemble au Y, mais se lit « ou ».","у'тро [OU-tra] — matin","утро"],
+[AL2,"Х х","kh","Un « h » très soufflé, au fond de la gorge (comme le « ch » allemand de Bach)","Piège : ressemble au X, mais se lit « kh ».","хлеб [KHLIÉP] — pain","хлеб"],
+[AL3,"Б б","b","Comme le « b » de « bébé »","Imaginez un B dont la panse du haut a disparu.","банк [BANK] — banque","банк"],
+[AL3,"Г г","g","Comme le « g » de « gare »","Un « Γ » : pensez au gamma grec.","го'род [GÔ-rat] — ville","город"],
+[AL3,"Д д","d","Comme le « d » de « dame »","Д ressemble à un petit toit de maison : дом.","дом [DOM] — maison","дом"],
+[AL3,"Ё ё","yo","Comme « yo » dans « yoyo »","Toujours accentué ; souvent écrit sans les deux points (е).","всё [FSIÔ] — tout","всё"],
+[AL3,"Ж ж","j","Comme le « j » de « jardin »","Ж ressemble à un insecte aux pattes écartées qui bourdonne « jjj ».","жена' [ji-NA] — épouse","жена"],
+[AL3,"З з","z","Comme le « z » de « zèbre »","З ressemble à un 3 : « z » comme dans « zéro ».","зима' [zi-MA] — hiver","зима"],
+[AL3,"И и","i","Comme le « i » de « midi »","Un N inversé : « i » comme « inversé ».","кино' [ki-NÔ] — cinéma","кино"],
+[AL3,"Й й","ï (i bref)","Un « i » très court, comme dans « païen »","C'est un И avec un petit chapeau : il se colle à la voyelle précédente.","мой [MOÏ] — mon","мой"],
+[AL3,"Л л","l","Comme le « l » de « lune »","Л ressemble à un toit : « l » comme dans « lampe ».","ла'мпа [LAM-pa] — lampe","лампа"],
+[AL3,"П п","p","Comme le « p » de « porte »","П ressemble à une porte : « p » comme « porte ».","па'па [PA-pa] — papa","папа"],
+[AL3,"Ф ф","f","Comme le « f » de « photo »","Ф est un cercle sur un pied : « f » comme « photo ».","фо'то [FÔ-ta] — photo","фото"],
+[AL3,"Ц ц","ts","Comme « ts » dans « tsar » ou « tsé-tsé »","Ц ressemble à un peigne avec une petite queue : « ts ».","цирк [TSIRK] — cirque","цирк"],
+[AL3,"Ч ч","tch","Comme « tch » dans « tchèque »","Ч ressemble à un 4 : « четыре » (quatre) commence par Ч.","час [TCHAS] — heure","час"],
+[AL3,"Ш ш","ch","Comme « ch » dans « chat »","Ш a trois « dents » : un chat qui sort ses trois griffes.","шко'ла [CHKÔ-la] — école","школа"],
+[AL3,"Щ щ","chtch","Un « ch » long et mouillé, comme dans « fraîche tchèque »","Щ = Ш avec une petite queue : un « ch » allongé.","борщ [BORCHTCH] — bortsch","борщ"],
+[AL3,"Э э","è","Comme le « è » de « père »","Э est un E retourné : à l'envers, il s'ouvre en « è ».","э'то [É-ta] — ceci","это"],
+[AL3,"Ю ю","iou","Comme « iou » dans « yaourt »","Ю = « i » (le trait) + « ou » (le rond).","юг [IOUK] — sud","юг"],
+[AL3,"Я я","ia","Comme « ia » dans « yacht »","Я est un R retourné ; « я » veut dire « je ».","я [IA] — je","я"],
+[AL4,"Ы ы","y (i dur)","Un « i » prononcé en reculant la langue vers la gorge","Un son à part : ni « i » ni « ou ».","ты [TY] — tu","ты"],
+[AL4,"Ь ь","signe mou","Ne se prononce pas : il « mouille » la consonne qui précède","Imaginez un petit coussin qui adoucit la consonne.","день [DIÈNE] — jour","день"],
+[AL4,"Ъ ъ","signe dur","Ne se prononce pas : il sépare nettement la consonne de la voyelle suivante","Très rare. Le « dur » garde la consonne bien nette.","объе'кт [ab-IÉKT] — objet","объект"],
+["Mots que vous savez lire","такси'","tak-SI","Taxi","Mot international : vous pouvez déjà le lire !","",""],
+["Mots que vous savez lire","метро'","mit-RÔ","Métro","Mot international : vous pouvez déjà le lire !","",""],
+["Mots que vous savez lire","рестора'н","ris-ta-RANE","Restaurant","Mot international.","",""],
+["Mots que vous savez lire","банк","BANK","Banque","Mot international.","",""],
+["Mots que vous savez lire","кафе'","ka-FÉ","Café (le lieu)","Mot international.","",""],
+["Mots que vous savez lire","парк","PARK","Parc","Mot international.","",""],
+["Mots que vous savez lire","теа'тр","ti-ATR","Théâtre","Mot international.","",""],
+["Mots que vous savez lire","музе'й","mou-ZIÉÏ","Musée","Mot international.","",""],
+["Mots que vous savez lire","университе'т","ou-ni-vir-si-TIÉT","Université","Mot international.","",""],
+["Mots que vous savez lire","телефо'н","ti-li-FÔNE","Téléphone","Mot international.","",""],
+["Mots que vous savez lire","компью'тер","kam-PIOU-tir","Ordinateur","Mot international.","",""],
+["Mots que vous savez lire","шокола'д","cha-ka-LAT","Chocolat","Le « д » final se prononce « t ».","",""],
+["Mots que vous savez lire","футбо'л","foud-BOL","Football","Mot international.","",""],
+["Mots que vous savez lire","па'спорт","PAS-part","Passeport","Mot international.","",""],
+["Mots que vous savez lire","оте'ль","a-TIÉL","Hôtel","Mot international.","",""],
+["Mots que vous savez lire","аэропо'рт","a-é-ra-PORT","Aéroport","Mot international.","",""],
+["Mots que vous savez lire","му'зыка","MOU-zy-ka","Musique","Mot international.","",""],
+["Mots que vous savez lire","студе'нт","stou-DIÈNT","Étudiant","Mot international.","",""],
+["Salutations","Здра'вствуйте","ZDRAST-vouï-té","Bonjour","Formel, à toute heure. Le premier « в » ne se prononce pas.","",""],
+["Salutations","Приве'т","pri-VIÉT","Salut","Familier.","",""],
+["Salutations","До'брое у'тро","DÔ-bra-ïé OU-tra","Bonjour (le matin)","","",""],
+["Salutations","До'брый день","DÔ-bryï DIÈNE","Bonjour (l'après-midi)","","",""],
+["Salutations","До'брый ве'чер","DÔ-bryï VIÉ-tchir","Bonsoir","","",""],
+["Salutations","Споко'йной но'чи","spa-KOÏ-naï NÔ-tchi","Bonne nuit","","",""],
+["Salutations","До свида'ния","da svi-DA-ni-ïa","Au revoir","","",""],
+["Salutations","Пока'","pa-KA","Salut (en partant)","Familier.","",""],
+["Salutations","До за'втра","da ZAF-tra","À demain","","",""],
+["Salutations","Как дела'?","kak di-LA","Comment ça va ?","","",""],
+["Salutations","Хорошо', спаси'бо","kha-ra-CHÔ, spa-SI-ba","Bien, merci","« х » = « h » très soufflé.","",""],
+["Salutations","Но'рмально","NOR-mal-na","Ça va (correct)","","",""],
+["Politesse","Спаси'бо","spa-SI-ba","Merci","","",""],
+["Politesse","Большо'е спаси'бо","bal-CHO-ïé spa-SI-ba","Merci beaucoup","","",""],
+["Politesse","Пожа'луйста","pa-JA-lou-sta","S'il vous plaît / De rien","Un seul mot pour les deux sens.","",""],
+["Politesse","Извини'те","iz-vi-NI-té","Excusez-moi","","",""],
+["Politesse","Прости'те","pras-TI-té","Pardon","","",""],
+["Politesse","Да","DA","Oui","","",""],
+["Politesse","Нет","NIÉT","Non","","",""],
+["Politesse","Ничего'","ni-tchi-VÔ","Ce n'est rien / Pas de souci","Le « г » se prononce « v » dans ce mot.","",""],
+["Politesse","Прия'тно познако'миться","pri-IAT-na paz-na-KÔ-mit-sa","Enchanté(e)","","",""],
+["Politesse","Помоги'те","pa-ma-GUI-té","Au secours ! / Aidez-moi","","",""],
+["Se présenter","Меня' зову'т…","mi-NIA za-VOUT","Je m'appelle…","Ajoutez votre prénom.","",""],
+["Se présenter","Как вас зову'т?","kak vas za-VOUT","Comment vous appelez-vous ?","","",""],
+["Se présenter","Я францу'з","ia fran-TSOUSS","Je suis français","Femme : Я францу'женка (fran-TSOU-jén-ka).","",""],
+["Se présenter","Я из Фра'нции","ia iz FRAN-tsi-i","Je viens de France","","",""],
+["Se présenter","Я не понима'ю","ia ni pa-ni-MA-iou","Je ne comprends pas","","",""],
+["Se présenter","Я не зна'ю","ia ni ZNA-iou","Je ne sais pas","","",""],
+["Se présenter","Я немно'го говорю' по-ру'сски","ia nim-NÔ-ga ga-va-RIOU pa-ROUSS-ki","Je parle un peu russe","","",""],
+["Se présenter","Вы говори'те по-англи'йски?","vy ga-va-RI-té pa an-GLIÏ-ski","Parlez-vous anglais ?","Le « ы » est un « i » prononcé du fond de la gorge.","",""],
+["Se présenter","Повтори'те, пожа'луйста","paf-ta-RI-té pa-JA-lou-sta","Répétez, s'il vous plaît","","",""],
+["Se présenter","Говори'те ме'дленнее","ga-va-RI-té MIÉD-lin-né-ié","Parlez plus lentement","","",""],
+["Questions","Что э'то?","CHTO É-ta","Qu'est-ce que c'est ?","« что » se dit « chto ».","",""],
+["Questions","Кто э'то?","KTO É-ta","Qui est-ce ?","","",""],
+["Questions","Где…?","GDIÉ","Où … ?","","",""],
+["Questions","Где туале'т?","gdié tou-a-LIÉT","Où sont les toilettes ?","","",""],
+["Questions","Когда'?","kag-DA","Quand ?","","",""],
+["Questions","Почему'?","pa-tchi-MOU","Pourquoi ?","","",""],
+["Questions","Ско'лько сто'ит?","SKOL-ka STO-it","Combien ça coûte ?","","",""],
+["Questions","Ско'лько вре'мени?","SKOL-ka VRIÉ-mi-ni","Quelle heure est-il ?","","",""],
+["Nombres","оди'н","a-DINE","Un (1)","","",""],
+["Nombres","два","DVA","Deux (2)","","",""],
+["Nombres","три","TRI","Trois (3)","","",""],
+["Nombres","четы'ре","tchi-TY-ré","Quatre (4)","","",""],
+["Nombres","пять","PIATE","Cinq (5)","","",""],
+["Nombres","шесть","CHIÉST","Six (6)","","",""],
+["Nombres","семь","SIÈME","Sept (7)","","",""],
+["Nombres","во'семь","VÔ-siem","Huit (8)","","",""],
+["Nombres","де'вять","DIÉ-viate","Neuf (9)","","",""],
+["Nombres","де'сять","DIÉ-siate","Dix (10)","","",""],
+["Mots essentiels","я","IA","Je / moi","","",""],
+["Mots essentiels","ты","TY","Tu","À un proche ou à un enfant.","",""],
+["Mots essentiels","он","ÔNE","Il","","",""],
+["Mots essentiels","она'","a-NA","Elle","","",""],
+["Mots essentiels","мы","MY","Nous","","",""],
+["Mots essentiels","вы","VY","Vous","Aussi la forme de politesse.","",""],
+["Mots essentiels","они'","a-NI","Ils / elles","","",""],
+["Mots essentiels","и","I","Et","","",""],
+["Mots essentiels","но","NO","Mais","","",""],
+["Mots essentiels","и'ли","I-li","Ou","","",""],
+["Mots essentiels","как","KAK","Comment / comme","","",""],
+["Mots essentiels","потому' что","pa-ta-MOU chta","Parce que","","",""],
+["Mots essentiels","здесь","ZDIÉSS","Ici","","",""],
+["Mots essentiels","там","TAM","Là-bas","","",""],
+["Mots essentiels","сейча'с","si-TCHASS","Maintenant","","",""],
+["Mots essentiels","сего'дня","si-VÔD-nia","Aujourd'hui","Le « г » se prononce « v ».","",""],
+["Mots essentiels","вчера'","fchi-RA","Hier","","",""],
+["Mots essentiels","о'чень","Ô-tchin","Très","","",""],
+["Mots essentiels","пло'хо","PLO-kha","Mal / mauvais","","",""],
+["Mots essentiels","большо'й","bal-CHOÏ","Grand","","",""],
+["Mots essentiels","ма'ленький","MA-lin-ki","Petit","","",""],
+["Mots essentiels","но'вый","NO-vyï","Nouveau","","",""],
+["Mots essentiels","то'же","TO-jé","Aussi","","",""],
+["Mots essentiels","то'лько","TOL-ka","Seulement","","",""],
+["Mots essentiels","ещё","ii-CHTCHIÔ","Encore / plus","","",""],
+["Mots essentiels","всё","FSIÔ","Tout","","",""],
+["Mots essentiels","мо'жно","MÔJ-na","Puis-je ? / C'est permis","","",""],
+["Mots essentiels","нельзя'","nil-ZIA","C'est interdit / on ne peut pas","","",""],
+["Mots essentiels","У меня' есть…","ou mi-NIA IESST","J'ai…","Le russe n'a pas de verbe « avoir » : on dit « chez moi il y a ».","",""],
+["Mots essentiels","Мне ну'жно…","mnié NOUJ-na","J'ai besoin de…","","",""],
+["Mots essentiels","Я могу'","ia ma-GOU","Je peux","","",""],
+["Mots essentiels","Я люблю'","ia lioub-LIOU","J'aime","","",""],
+["Mots essentiels","Я иду'","ia i-DOU","Je vais (à pied)","","",""],
+["Mots essentiels","Я живу'","ia ji-VOU","J'habite","","",""],
+["Mots essentiels","Я рабо'таю","ia ra-BO-ta-iou","Je travaille","","",""],
+["Mots essentiels","Я говорю'","ia ga-va-RIOU","Je parle","","",""],
+["Mots essentiels","дом","DOM","Maison","","",""],
+["Mots essentiels","друг","DROUK","Ami","Le « г » final se prononce « k ».","",""],
+["Mots essentiels","ма'ма","MA-ma","Maman","","",""],
+["Mots essentiels","па'па","PA-pa","Papa","","",""],
+["Mots essentiels","де'ньги","DIÈN-gui","Argent","Toujours au pluriel.","",""],
+["Mots essentiels","рабо'та","ra-BO-ta","Travail","","",""],
+["Mots essentiels","вре'мя","VRIÉ-mia","Temps","","",""],
+["Mots essentiels","челове'к","tchi-la-VIÉK","Personne / être humain","","",""],
+["Jours et temps","понеде'льник","pa-ni-DIÈL-nik","Lundi","Les jours s'écrivent sans majuscule en russe.","",""],
+["Jours et temps","вто'рник","FTOR-nik","Mardi","","",""],
+["Jours et temps","среда'","sri-DA","Mercredi","","",""],
+["Jours et temps","четве'рг","tchit-VIÉRK","Jeudi","","",""],
+["Jours et temps","пя'тница","PIAT-ni-tsa","Vendredi","","",""],
+["Jours et temps","суббо'та","sou-BO-ta","Samedi","","",""],
+["Jours et temps","воскресе'нье","vas-kri-SIÉ-nié","Dimanche","","",""],
+["Jours et temps","у'тро","OU-tra","Matin","","",""],
+["Jours et temps","ве'чер","VIÉ-tchir","Soir","","",""],
+["Jours et temps","ночь","NOTCH","Nuit","","",""],
+["Jours et temps","день","DIÈNE","Jour","","",""],
+["Jours et temps","неде'ля","ni-DIÉ-lia","Semaine","","",""],
+["Jours et temps","год","GOT","Année","Le « д » final se prononce « t ».","",""],
+["Restaurant et courses","Я хочу'…","ia kha-TCHOU","Je veux… / Je voudrais…","","",""],
+["Restaurant et courses","Мо'жно во'ду?","MÔJ-na VÔ-dou","Puis-je avoir de l'eau ?","","",""],
+["Restaurant et courses","Счёт, пожа'луйста","TCHTCHIÔT pa-JA-lou-sta","L'addition, s'il vous plaît","« щ » = « chtch ».","",""],
+["Restaurant et courses","О'чень вку'сно","Ô-tchin FKOUS-na","Très bon (à manger)","","",""],
+["Restaurant et courses","Вода'","va-DA","L'eau","","",""],
+["Restaurant et courses","Хлеб","KHLIÉP","Le pain","","",""],
+["Restaurant et courses","Молоко'","ma-la-KÔ","Le lait","","",""],
+["Restaurant et courses","Чай","TCHAÏ","Le thé","","",""],
+["Restaurant et courses","Ко'фе","KÔ-fé","Le café","","",""],
+["Déplacements","Где вокза'л?","gdié vag-ZAL","Où est la gare ?","","",""],
+["Déplacements","Нале'во","na-LIÉ-va","À gauche","","",""],
+["Déplacements","Напра'во","na-PRA-va","À droite","","",""],
+["Déplacements","Пря'мо","PRIA-ma","Tout droit","","",""],
+["Déplacements","Я потеря'лся","ia pa-ti-RIAL-sia","Je suis perdu","Femme : Я потеря'лась (pa-ti-RIA-las).","",""],
+["Déplacements","Мне ну'жен врач","mnié NOU-jén VRATCH","J'ai besoin d'un médecin","","",""],
+["Expressions utiles","Хорошо'","kha-ra-CHÔ","Bien / D'accord","","",""],
+["Expressions utiles","Коне'чно","kan-IÉCH-na","Bien sûr","Le « ч » se prononce « ch » ici.","",""],
+["Expressions utiles","Я люблю' тебя'","ia lioub-LIOU ti-BIA","Je t'aime","","",""],
+["Grammaire 1 · Phrases simples","Я студе'нт","ia stou-DIÈNT","Je suis étudiant","Pas de verbe « être » au présent : on dit « je étudiant ». Femme : Я студе'нтка.","",""],
+["Grammaire 1 · Phrases simples","Она' врач","a-NA VRATCH","Elle est médecin","Pas de « est » : sujet + nom. Pas d'article non plus.","",""],
+["Grammaire 1 · Phrases simples","Э'то дом","É-ta DOM","C'est une maison","« э'то » = c'est. Pas d'article : « дом » veut dire « la maison » ou « une maison ».","",""],
+["Grammaire 1 · Phrases simples","Ма'ма до'ма","MA-ma DÔ-ma","Maman est à la maison","« до'ма » = à la maison. Pas de verbe « être ».","",""],
+["Grammaire 1 · Phrases simples","Мы здесь","my ZDIÉSS","Nous sommes ici","Pas de verbe « être » au présent.","",""],
+["Grammaire 2 · Le genre","стол","STOL","Table (masculin)","Se termine par une consonne : masculin.","",""],
+["Grammaire 2 · Le genre","кни'га","KNI-ga","Livre (féminin)","Se termine par -а : féminin.","",""],
+["Grammaire 2 · Le genre","окно'","ak-NO","Fenêtre (neutre)","Se termine par -о : neutre.","",""],
+["Grammaire 2 · Le genre","мо'ре","MÔ-rié","Mer (neutre)","Se termine par -е : neutre.","",""],
+["Grammaire 2 · Le genre","маши'на","ma-CHI-na","Voiture (féminin)","Se termine par -а : féminin.","",""],
+["Grammaire 3 · Le pluriel","столы'","sta-LY","Les tables","Masculin : consonne + ы (стол → столы').","",""],
+["Grammaire 3 · Le pluriel","студе'нты","stou-DIÈN-ty","Les étudiants","Masculin : consonne + ы (студе'нт → студе'нты).","",""],
+["Grammaire 3 · Le pluriel","кни'ги","KNI-gui","Les livres","Après г, к, х, ж, ч, ш, щ on écrit « и » et non « ы » (кни'га → кни'ги).","",""],
+["Grammaire 3 · Le pluriel","неде'ли","ni-DIÉ-li","Les semaines","Féminin en -я : -я → -и (неде'ля → неде'ли).","",""],
+["Grammaire 3 · Le pluriel","о'кна","ÔK-na","Les fenêtres","Neutre : -о → -а (окно' → о'кна). L'accent change de place.","",""],
+["Grammaire 3 · Le pluriel","друзья'","drou-ZIA","Les amis","Pluriel irrégulier de « друг » : à apprendre par cœur.","",""],
+["Grammaire 4 · Mon, ton, notre","мой друг","MOÏ DROUK","Mon ami","« мой » s'accorde avec le nom possédé (« друг » est masculin), pas avec le possesseur.","",""],
+["Grammaire 4 · Mon, ton, notre","моя' ма'ма","ma-IA MA-ma","Ma maman","Féminin : « моя' ». Neutre : « моё ». Pluriel : « мои' ».","",""],
+["Grammaire 4 · Mon, ton, notre","моё окно'","ma-IÔ ak-NO","Ma fenêtre","« окно' » est neutre, donc « моё ».","",""],
+["Grammaire 4 · Mon, ton, notre","твой дом","TVOÏ DOM","Ta maison","« твой » = ton (à un proche). Féminin : « твоя' », neutre : « твоё ».","",""],
+["Grammaire 4 · Mon, ton, notre","на'ша кни'га","NA-cha KNI-ga","Notre livre","« на'ша » s'accorde avec « кни'га » (féminin). Masculin : « наш ».","",""],
+["Grammaire 5 · Les adjectifs","но'вый дом","NO-vyï DOM","Une maison neuve","Masculin : adjectif en -ый (aussi -ой, -ий).","",""],
+["Grammaire 5 · Les adjectifs","но'вая кни'га","NO-va-ïa KNI-ga","Un livre neuf","Féminin : adjectif en -ая (aussi -яя).","",""],
+["Grammaire 5 · Les adjectifs","но'вое окно'","NO-va-ïé ak-NO","Une fenêtre neuve","Neutre : adjectif en -ое (aussi -ее).","",""],
+["Grammaire 5 · Les adjectifs","но'вые кни'ги","NO-vy-ié KNI-gui","De nouveaux livres","Pluriel : -ые (aussi -ие), pour tous les genres.","",""],
+["Grammaire 5 · Les adjectifs","больша'я ко'мната","bal-CHA-ïa KOM-na-ta","Une grande pièce","« ко'мната » est féminin : « больша'я ». Masculin : « большо'й ».","",""],
+["Grammaire 5 · Les adjectifs","хоро'шие друзья'","kha-RO-chi-ié drou-ZIA","De bons amis","Après ш, ж, ч, щ, г, к, х : -ие et non -ые.","",""],
+["Grammaire 6 · Non et questions","Я не студе'нт","ia ni stou-DIÈNT","Je ne suis pas étudiant","« не » se place juste avant le mot nié.","",""],
+["Grammaire 6 · Non et questions","Э'то не дом","É-ta ni DOM","Ce n'est pas une maison","« не » devant le mot qu'on nie.","",""],
+["Grammaire 6 · Non et questions","Он не зна'ет","on ni ZNA-iét","Il ne sait pas","« не » + verbe. À ne pas confondre avec « нет » = non.","",""],
+["Grammaire 6 · Non et questions","Ты студе'нт?","ty stou-DIÈNT","Tu es étudiant ?","Pas de « est-ce que » : même phrase, avec l'intonation d'une question.","",""],
+["Grammaire 6 · Non et questions","Ты говори'шь по-ру'сски?","ty ga-va-RICH pa-ROUSS-ki","Tu parles russe ?","Question par simple intonation.","",""],
+["Grammaire 6 · Non et questions","Да, э'то дом","DA É-ta DOM","Oui, c'est une maison","Réponse : « Да » (oui) ou « Нет » (non), puis la phrase.","",""],
+["Grammaire 7 · Le présent","Ты рабо'таешь","ty ra-BO-ta-ich","Tu travailles","Famille 1 (-ать) : -ю, -ешь, -ет, -ем, -ете, -ют.","",""],
+["Grammaire 7 · Le présent","Он рабо'тает","on ra-BO-ta-iét","Il travaille","Famille 1 : terminaison -ет.","",""],
+["Grammaire 7 · Le présent","Мы рабо'таем","my ra-BO-ta-iém","Nous travaillons","Famille 1 : terminaison -ем.","",""],
+["Grammaire 7 · Le présent","Вы рабо'таете","vy ra-BO-ta-ié-té","Vous travaillez","Famille 1 : terminaison -ете.","",""],
+["Grammaire 7 · Le présent","Они' рабо'тают","a-NI ra-BO-ta-iout","Ils travaillent","Famille 1 : terminaison -ют.","",""],
+["Grammaire 7 · Le présent","Ты говори'шь","ty ga-va-RICH","Tu parles","Famille 2 (-ить) : -ю, -ишь, -ит, -им, -ите, -ят.","",""],
+["Grammaire 7 · Le présent","Он говори'т","on ga-va-RIT","Il parle","Famille 2 : terminaison -ит.","",""],
+["Grammaire 7 · Le présent","Мы говори'м","my ga-va-RIM","Nous parlons","Famille 2 : terminaison -им.","",""],
+["Grammaire 7 · Le présent","Вы говори'те","vy ga-va-RI-té","Vous parlez","Famille 2 : terminaison -ите.","",""],
+["Grammaire 7 · Le présent","Они' говоря'т","a-NI ga-va-RIAT","Ils parlent","Famille 2 : terminaison -ят.","",""],
+["Grammaire 8 · Passé et futur","Он рабо'тал","on ra-BO-tal","Il a travaillé","Passé masculin : on remplace -ть par -л.","",""],
+["Grammaire 8 · Passé et futur","Она' рабо'тала","a-NA ra-BO-ta-la","Elle a travaillé","Passé féminin : -ть → -ла. On accorde avec le sujet.","",""],
+["Grammaire 8 · Passé et futur","Мы рабо'тали","my ra-BO-ta-li","Nous avons travaillé","Passé pluriel : -ть → -ли (pour tous).","",""],
+["Grammaire 8 · Passé et futur","Я говори'ла","ia ga-va-RI-la","J'ai parlé (c'est une femme qui parle)","Une femme dit « говори'ла », un homme « говори'л ».","",""],
+["Grammaire 8 · Passé et futur","Я бу'ду рабо'тать","ia BOU-dou ra-BO-tat","Je travaillerai","Futur : « быть » conjugué (бу'ду, бу'дешь…) + infinitif.","",""],
+["Grammaire 8 · Passé et futur","За'втра я бу'ду до'ма","ZAF-tra ia BOU-dou DÔ-ma","Demain je serai à la maison","Futur de « быть » : я бу'ду, ты бу'дешь, он бу'дет, мы бу'дем, вы бу'дете, они' бу'дут.","",""],
+["Grammaire 10 · Les cas en situation","Я люблю' ма'му","ia lioub-LIOU MA-mou","J'aime maman","Accusatif : les noms féminins en -а deviennent -у (ма'ма → ма'му).","",""],
+["Grammaire 10 · Les cas en situation","Я ви'жу кни'гу","ia VI-jou KNI-gou","Je vois le livre","Accusatif féminin : -а → -у, -я → -ю.","",""],
+["Grammaire 10 · Les cas en situation","Я ви'жу дом","ia VI-jou DOM","Je vois la maison","Accusatif masculin d'un objet : inchangé.","",""],
+["Grammaire 10 · Les cas en situation","Я живу' в Москве'","ia ji-VOU v mask-VIÉ","J'habite à Moscou","Prépositionnel (lieu) : в + nom en -е (Москва' → в Москве').","",""],
+["Grammaire 10 · Les cas en situation","Он в Пари'же","on f pa-RI-jé","Il est à Paris","Prépositionnel : в + lieu, avec la terminaison -е.","",""],
+["Grammaire 10 · Les cas en situation","Я живу' во Фра'нции","ia ji-VOU va FRAN-tsi-i","J'habite en France","« во » au lieu de « в » devant certains groupes de consonnes. Фра'нция → Фра'нции.","",""],
+["Grammaire 10 · Les cas en situation","Я на рабо'те","ia na ra-BO-tié","Je suis au travail","« на » + prépositionnel pour beaucoup de lieux et d'activités.","",""],
+["Grammaire 10 · Les cas en situation","У меня' нет вре'мени","ou mi-NIA NIÉT VRIÉ-mi-ni","Je n'ai pas le temps","« нет » + génitif (вре'мя → вре'мени).","",""],
+["Grammaire 10 · Les cas en situation","Нет воды'","NIÉT va-DY","Il n'y a pas d'eau","« нет » + génitif : вода' → воды'.","",""],
+["Grammaire 10 · Les cas en situation","Мне нра'вится ко'фе","mnié NRA-vit-tsa KÔ-fé","J'aime bien le café","Datif : « мне » (à moi). Littéralement : « le café me plaît ».","",""],
+["Grammaire 10 · Les cas en situation","Ко'фе с молоко'м","KÔ-fé s ma-la-KÔM","Café au lait","Instrumental : « с » (avec) + молоко' → молоко'м.","",""],
+["Grammaire 10 · Les cas en situation","Я с дру'гом","ia z DROU-gam","Je suis avec un ami","Instrumental : с + дру'г → дру'гом.","",""]
+];
+const ACUTE="́";
+const fixStress=s=>(s||"").replace(/([А-Яа-яЁё])'/g,"$1"+ACUTE);
+const plainRu=s=>(s||"").replace(/[́']/g,"");
+const CARDS=[],BYID={};
+RAW.forEach(r=>{
+  const alpha=ALPHA.indexOf(r[0])>=0;
+  const plain=plainRu(r[1]);
+  const c={theme:r[0],alpha:alpha,ru:fixStress(r[1]),pr:r[2],fr:r[3],note:r[4],ex:fixStress(r[5]),
+    say:r[6]||plain.replace(/[…?!.,]/g,""),id:(alpha?"al:":"")+plain.toLowerCase()};
+  CARDS.push(c);BYID[c.id]=c;
+});
+/* ===================== LEÇONS DE GRAMMAIRE ===================== */
+const LESSONS=[
+{n:1,theme:"Grammaire 1 · Phrases simples",title:"Phrases simples",sum:"Pas d'article, pas de « être » au présent.",
+ body:"<p>En russe, il n'y a <b>ni article</b> (le, la, un) <b>ni verbe « être »</b> au présent. On dit simplement : sujet + nom.</p><p>« Je suis étudiant » se dit donc littéralement « je étudiant ».</p>",
+ quiz:[["Comment dit-on « Nous sommes ici » ?",["Мы есть здесь","Мы здесь","Мы быть здесь"],1,"Il n'y a pas de verbe « être » au présent."],
+  ["Comment dit-on « C'est une maison » ?",["Это дом","Это есть дом","Есть дом"],0,"« Это » + nom, sans verbe ni article."],
+  ["Y a-t-il des articles (le, la, un) en russe ?",["Oui, comme en français","Non, jamais"],1,"Le contexte indique si c'est « le » ou « un »."]]},
+{n:2,theme:"Grammaire 2 · Le genre",title:"Le genre des noms",sum:"Masculin, féminin, neutre : la terminaison le révèle.",
+ body:"<p>Chaque nom russe a un genre, que la <b>terminaison</b> révèle :</p><ul><li><b>Masculin</b> : consonne (стол, дом, друг).</li><li><b>Féminin</b> : -а ou -я (кни'га, ма'ма, неде'ля).</li><li><b>Neutre</b> : -о ou -е (окно', мо'ре, молоко').</li></ul><p>Les noms en -ь sont soit masculins (день), soit féminins (ночь) : on les apprend un par un.</p><p>Le genre sert à accorder « mon / ma », les adjectifs et le passé des verbes.</p>",
+ quiz:[["Quel est le genre de « кни'га » ?",["Masculin","Féminin","Neutre"],1,"Terminaison -а : féminin."],
+  ["Quel est le genre de « окно' » ?",["Masculin","Féminin","Neutre"],2,"Terminaison -о : neutre."],
+  ["Quel est le genre de « стол » ?",["Masculin","Féminin","Neutre"],0,"Terminaison en consonne : masculin."],
+  ["Quel est le genre de « мо'ре » (mer) ?",["Masculin","Féminin","Neutre"],2,"Terminaison -е : neutre."]]},
+{n:3,theme:"Grammaire 3 · Le pluriel",title:"Le pluriel",sum:"Quatre terminaisons de base, et une règle d'orthographe.",
+ body:"<p>Le pluriel se forme en changeant la terminaison :</p><ul><li>Masculin : consonne + <b>-ы</b> (стол → столы').</li><li>Féminin : -а → <b>-ы</b>, -я → <b>-и</b> (кни'га → кни'ги, неде'ля → неде'ли).</li><li>Neutre : -о → <b>-а</b>, -е → <b>-я</b> (окно' → о'кна, мо'ре → моря').</li><li>Après г, к, х, ж, ч, ш, щ, on écrit <b>и</b> à la place de ы.</li></ul><p>Beaucoup de pluriels sont irréguliers (друг → друзья', дом → дома'). On les apprend avec le mot.</p>",
+ quiz:[["Pluriel de « стол » (table)",["столы","столи","столов"],0,"Masculin : consonne + ы."],
+  ["Pluriel de « кни'га » (livre)",["книгы","книги","книга"],1,"Après г, on écrit и et non ы."],
+  ["Pluriel de « окно' » (fenêtre)",["окны","окна","окни"],1,"Neutre : -о devient -а."],
+  ["Pluriel de « студе'нт »",["студенты","студенти","студента"],0,"Masculin : consonne + ы."]]},
+{n:4,theme:"Grammaire 4 · Mon, ton, notre",title:"Mon, ton, notre",sum:"Le possessif s'accorde avec le nom possédé.",
+ body:"<p>« Mon, ma, mes » change selon le <b>nom possédé</b> (son genre et son nombre), et non selon la personne qui possède.</p><table class='gt'><tr><th></th><th>masculin</th><th>féminin</th><th>neutre</th><th>pluriel</th></tr><tr><td>mon</td><td>мой</td><td>моя'</td><td>моё</td><td>мои'</td></tr><tr><td>ton</td><td>твой</td><td>твоя'</td><td>твоё</td><td>твои'</td></tr><tr><td>notre</td><td>наш</td><td>на'ша</td><td>на'ше</td><td>на'ши</td></tr><tr><td>votre</td><td>ваш</td><td>ва'ша</td><td>ва'ше</td><td>ва'ши</td></tr></table>",
+ quiz:[["« Ma maman »",["мой мама","моя мама","моё мама"],1,"« ма'ма » est féminin : моя'."],
+  ["« Mon ami »",["мой друг","моя друг","моё друг"],0,"« друг » est masculin : мой."],
+  ["« Notre livre » (« кни'га » est féminin)",["наш книга","наша книга","наше книга"],1,"Féminin : на'ша."],
+  ["« Ma fenêtre » (« окно' » est neutre)",["мой окно","моя окно","моё окно"],2,"Neutre : моё."]]},
+{n:5,theme:"Grammaire 5 · Les adjectifs",title:"Les adjectifs",sum:"Ils s'accordent en genre et en nombre avec le nom.",
+ body:"<p>L'adjectif se place avant le nom et prend son genre et son nombre :</p><table class='gt'><tr><th>masculin</th><th>féminin</th><th>neutre</th><th>pluriel</th></tr><tr><td>но'вый дом</td><td>но'вая кни'га</td><td>но'вое окно'</td><td>но'вые кни'ги</td></tr><tr><td>-ый / -ой / -ий</td><td>-ая / -яя</td><td>-ое / -ее</td><td>-ые / -ие</td></tr></table><p>Après г, к, х, ж, ч, ш, щ, on écrit « и » (хоро'шие) et non « ы ».</p>",
+ quiz:[["« Une nouvelle voiture » (« маши'на » est féminin)",["новый машина","новая машина","новое машина"],1,"Féminin : -ая."],
+  ["« Une grande maison » (« дом » est masculin)",["большой дом","большая дом","большое дом"],0,"Masculin : -ой."],
+  ["« De nouveaux livres »",["новый книги","новые книги","новая книги"],1,"Pluriel : -ые."],
+  ["« Une petite fenêtre » (« окно' » est neutre)",["маленькое окно","маленький окно","маленькая окно"],0,"Neutre : -ое."]]},
+{n:6,theme:"Grammaire 6 · Non et questions",title:"Dire non, poser une question",sum:"« не » devant le mot nié, et l'intonation pour questionner.",
+ body:"<p><b>Nier</b> : on met <b>не</b> devant le mot nié (Я не зна'ю). Le mot <b>нет</b> veut dire « non » ou « il n'y a pas ».</p><p><b>Poser une question</b> : en général, la phrase reste la même et la voix monte sur le mot important : « Ты студе'нт ? ». Il n'y a pas de « est-ce que ».</p>",
+ quiz:[["Comment dit-on « Je ne comprends pas » ?",["Я не понимаю","Я нет понимаю","Не я понимаю"],0,"« не » juste avant le verbe."],
+  ["Pour poser une question simple, en général on…",["ajoute un mot comme « est-ce que »","garde la phrase et fait monter la voix"],1,"Même phrase, intonation de question."],
+  ["« Ce n'est pas une maison »",["Это нет дом","Это не дом","Не это дом"],1,"« не » devant le mot nié."]]},
+{n:7,theme:"Grammaire 7 · Le présent",title:"Le présent des verbes",sum:"Deux familles de terminaisons.",
+ body:"<p>Le présent n'a qu'une forme (« je travaille » et « je suis en train de travailler » se disent pareil). Il y a deux grandes familles de terminaisons :</p><table class='gt'><tr><th></th><th>famille 1 : рабо'тать</th><th>famille 2 : говори'ть</th></tr><tr><td>я</td><td>рабо'таю</td><td>говорю'</td></tr><tr><td>ты</td><td>рабо'таешь</td><td>говори'шь</td></tr><tr><td>он / она'</td><td>рабо'тает</td><td>говори'т</td></tr><tr><td>мы</td><td>рабо'таем</td><td>говори'м</td></tr><tr><td>вы</td><td>рабо'таете</td><td>говори'те</td></tr><tr><td>они'</td><td>рабо'тают</td><td>говоря'т</td></tr></table><p>Les voyelles sans accent sont faibles : la prononciation française donnée est approximative.</p>",
+ quiz:[["« Tu travailles » (рабо'тать)",["Ты работаю","Ты работаешь","Ты работает"],1,"Famille 1 : ты → -ешь."],
+  ["« Ils parlent » (говори'ть)",["Они говорит","Они говорят","Они говорим"],1,"Famille 2 : они' → -ят."],
+  ["« Nous travaillons »",["Мы работаем","Мы работаете","Мы работают"],0,"Famille 1 : мы → -ем."],
+  ["« Il parle »",["Он говорю","Он говорит","Он говорят"],1,"Famille 2 : он → -ит."]]},
+{n:8,theme:"Grammaire 8 · Passé et futur",title:"Passé et futur",sum:"Le passé s'accorde avec le sujet ; le futur utilise « быть ».",
+ body:"<p><b>Passé</b> : on retire « -ть » de l'infinitif et on ajoute <b>-л</b> (masculin), <b>-ла</b> (féminin), <b>-ло</b> (neutre) ou <b>-ли</b> (pluriel). Le passé s'accorde avec le <b>sujet</b>, pas avec la personne : un homme dit « Я рабо'тал », une femme « Я рабо'тала ».</p><p><b>Futur</b> : « быть » conjugué + infinitif : я бу'ду рабо'тать, ты бу'дешь, он бу'дет, мы бу'дем, вы бу'дете, они' бу'дут.</p>",
+ quiz:[["Une femme dit « J'ai parlé » (говори'ть)",["Я говорил","Я говорила","Я говорило"],1,"Sujet féminin : -ла."],
+  ["« Ils ont travaillé »",["Они работал","Они работали","Они работала"],1,"Pluriel : -ли."],
+  ["« Je travaillerai »",["Я буду работать","Я работаю будет","Я быть работать"],0,"Futur : бу'ду + infinitif."],
+  ["« Elle a parlé »",["Она говорил","Она говорила","Она говорило"],1,"Sujet féminin : -ла."]]},
+{n:9,theme:null,title:"Les six cas : vue d'ensemble",sum:"À quoi servent les cas, sans tout apprendre d'un bloc.",
+ body:"<p>En russe, les noms (et les adjectifs et pronoms) changent de terminaison selon leur <b>rôle dans la phrase</b> : ce sont les <b>cas</b>. Il y en a six.</p><table class='gt'><tr><th>cas</th><th>rôle</th><th>exemple</th></tr><tr><td>Nominatif</td><td>le sujet (qui ? quoi ?)</td><td>ма'ма</td></tr><tr><td>Génitif</td><td>de, absence (нет)</td><td>воды'</td></tr><tr><td>Datif</td><td>à qui ?</td><td>мне</td></tr><tr><td>Accusatif</td><td>complément direct</td><td>ма'му</td></tr><tr><td>Instrumental</td><td>avec, par (с)</td><td>молоко'м</td></tr><tr><td>Prépositionnel</td><td>lieu (в, на), à propos de</td><td>в Москве'</td></tr></table><p>Ne cherchez pas à apprendre les tables d'un bloc : repérez d'abord le rôle, puis retenez des phrases toutes faites. C'est l'objet de la leçon suivante.</p>",
+ quiz:[["Quel cas sert au complément d'objet direct ?",["Accusatif","Génitif","Datif"],0,"« Je vois la mère » : ма'му est à l'accusatif."],
+  ["Quel cas suit « нет » (il n'y a pas) ?",["Génitif","Instrumental","Nominatif"],0,"Нет воды' : воды' est au génitif."],
+  ["« с » (avec) demande le cas…",["instrumental","datif","nominatif"],0,"С молоко'м : молоко'м est à l'instrumental."],
+  ["Après « в » pour dire où l'on est, on utilise le cas…",["prépositionnel","accusatif","génitif"],0,"В Москве' : prépositionnel."]]},
+{n:10,theme:"Grammaire 10 · Les cas en situation",title:"Les cas en situation",sum:"Douze phrases toutes faites pour retenir les cas.",
+ body:"<p>Cinq situations très fréquentes, à retenir comme des phrases entières :</p><ul><li><b>Accusatif</b> (complément direct) : les noms féminins en -а deviennent -у (ма'ма → ма'му).</li><li><b>Prépositionnel</b> (lieu) : в ou на + terminaison -е (Москва' → в Москве').</li><li><b>Génitif</b> : après « нет » (вода' → нет воды').</li><li><b>Datif</b> : « мне нра'вится… » (j'aime bien…).</li><li><b>Instrumental</b> : « с » (avec) + terminaison -ом (дру'г → с дру'гом).</li></ul><p>Pas encore couverts : les tables complètes, le pluriel aux cas et l'aspect des verbes (imperfectif et perfectif).</p>",
+ quiz:[["Accusatif de « ма'ма »",["маму","мама","мамы"],0,"Féminin en -а : -а devient -у."],
+  ["« Je vois le livre » (кни'га)",["Я вижу книга","Я вижу книгу","Я вижу книги"],1,"Accusatif féminin : -а → -у."],
+  ["« Il est à Paris »",["Он в Париж","Он в Париже","Он в Парижа"],1,"Prépositionnel : terminaison -е."],
+  ["« Il n'y a pas d'eau » (вода')",["Нет вода","Нет воды","Нет воду"],1,"« нет » + génitif : воды'."],
+  ["« Café au lait » (молоко')",["кофе с молоко","кофе с молоком","кофе с молока"],1,"« с » + instrumental : молоко'м."]]}
+];
+/* ===================== ÉTAT ET SAUVEGARDE ===================== */
+const DAY=864e5,LS="ru-app-v2";
+const dayNum=t=>{t=t||Date.now();return Math.floor((t-new Date(t).getTimezoneOffset()*6e4)/DAY)};
+const DEF=()=>({v:2,upd:0,bk:0,cards:{},gram:{},set:{newPerDay:10,dir:"mixte",showPron:true,auto:false,alphaFirst:true,voice:"auto",prio:[],off:{}},daily:{day:0,newN:0,revN:0,extra:0},streak:{last:0,n:0}});
+let S=DEF();
+function mergeState(o){
+  const d=DEF();if(!o||typeof o!=="object")return d;
+  d.upd=o.upd||0;d.cards=o.cards||{};d.gram=o.gram||{};d.bk=o.bk||0;d.set=Object.assign(d.set,o.set||{});d.set.off=(o.set&&o.set.off)||{};if(!Array.isArray(d.set.prio))d.set.prio=[];
+  d.daily=Object.assign(d.daily,o.daily||{});d.streak=Object.assign(d.streak,o.streak||{});return d;
+}
+try{const j=localStorage.getItem(LS);if(j)S=mergeState(JSON.parse(j))}catch(e){}
+function mergeTwo(a,b){
+  /* garde, pour chaque carte, la révision la plus récente : aucun appareil n'écrase l'autre */
+  const r=DEF(),n=x=>Object.keys(x.cards).length,last=x=>Object.keys(x.cards).reduce((m,k)=>Math.max(m,x.cards[k].last||0),0);
+  const base=(n(a)>n(b)||(n(a)===n(b)&&last(a)>=last(b)))?a:b,other=base===a?b:a;
+  r.set=Object.assign(r.set,base.set);r.set.off=Object.assign({},other.set.off,base.set.off);
+  r.cards=Object.assign({},other.cards);
+  for(const id in base.cards){const x=base.cards[id],y=r.cards[id];r.cards[id]=(!y||(x.last||0)>=(y.last||0))?x:y}
+  for(const k in other.cards){const x=other.cards[k],y=r.cards[k];if(x&&(!y||(x.last||0)>(y.last||0)))r.cards[k]=x}
+  for(const g in Object.assign({},a.gram,b.gram)){const x=a.gram[g],y=b.gram[g];r.gram[g]=(!x)?y:(!y)?x:{best:Math.max(x.best,y.best),total:x.total||y.total}}
+  r.daily=(a.daily.day>b.daily.day)?a.daily:(b.daily.day>a.daily.day)?b.daily:(a.daily.newN+a.daily.revN>=b.daily.newN+b.daily.revN?a.daily:b.daily);
+  r.streak=(a.streak.last>b.streak.last||(a.streak.last===b.streak.last&&a.streak.n>=b.streak.n))?a.streak:b.streak;
+  r.bk=Math.max(a.bk||0,b.bk||0);r.upd=Math.max(a.upd||0,b.upd||0);return r;
+}
+const HAS_CLAUDE=!!(window.claude&&typeof window.claude.use==="function");
+let DBREF=null,cloud="pending",saveTimer=null,saving=false;
+function cloudHTML(){
+  if(cloud==="sync")return "☁️ Progression sauvegardée sur votre compte Claude, en plus de ce navigateur.";
+  if(cloud==="none")return HAS_CLAUDE?"💾 Progression enregistrée dans ce navigateur seulement (vous n'êtes pas connecté à Claude).":"💾 Progression enregistrée sur cet appareil, sans compte. Créez un code de sauvegarde (Réglages) pour la retrouver ailleurs.";
+  if(cloud==="denied")return "💾 Progression enregistrée dans ce navigateur. La sauvegarde sur compte n'est pas ouverte à ce profil : utilisez le code de sauvegarde (Réglages).";
+  if(cloud==="error")return "💾 Sauvegarde sur le compte indisponible pour le moment : la progression reste dans ce navigateur.";
+  return "";
+}
+function setCloud(c){cloud=c;const n=document.getElementById("cloudnote");if(n)n.innerHTML=cloudHTML()}
+function save(){
+  S.upd=Date.now();
+  try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
+  if(DBREF&&cloud!=="denied"){clearTimeout(saveTimer);saveTimer=setTimeout(flush,2500)}
+}
+function flush(){
+  if(!DBREF||saving||cloud==="denied")return;saving=true;
+  try{Promise.resolve(DBREF.set({json:JSON.stringify(S),upd:S.upd})).then(()=>{saving=false;setCloud("sync")}).catch(e=>{saving=false;setCloud(e&&e.code==="invalid_argument"?"denied":"error")})}
+  catch(e){saving=false;setCloud("error")}
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)flush()});
+function initCloud(){
+  if(!(window.claude&&typeof window.claude.use==="function")){setCloud("none");return}
+  window.claude.use("tts").then(t=>{TTS=t||null}).catch(()=>{});
+  Promise.all([window.claude.use("db"),window.claude.use("user")]).then(r=>{
+    const db=r[0],user=r[1];
+    if(!db||!user){setCloud("none");return}
+    return Promise.resolve(user.id()).then(id=>{
+      if(!id){setCloud("none");return}
+      DBREF=db.collection("data/users/"+id).doc("ru-progress");return DBREF.get().then(snap=>{
+        const d=snap&&(typeof snap.data==="function"?snap.data():(snap.data!==undefined?snap.data:snap));
+        if(d&&d.json){
+          const o=JSON.parse(d.json);
+          S=mergeTwo(S,mergeState(o));S.upd=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
+          draw();flush();
+        }else flush();
+      });
+    });
+  }).catch(()=>setCloud("error"));
+}
+/* ----- code de sauvegarde portable (fonctionne sans compte) ----- */
+const b64=u=>{let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
+const unb64=t=>{t=t.replace(/-/g,"+").replace(/_/g,"/");while(t.length%4)t+="=";const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+function packState(){
+  const c={};for(const id in S.cards){const x=S.cards[id];c[id]=[+x.s.toFixed(3),+x.d.toFixed(2),Math.round(x.last/6e4),x.dueDay,x.reps||0,x.lapses||0]}
+  return JSON.stringify({c:c,set:S.set,daily:S.daily,streak:S.streak,gram:S.gram,bk:S.bk,upd:S.upd});
+}
+async function makeCode(){
+  const bytes=new TextEncoder().encode(packState());
+  if(typeof CompressionStream!=="undefined"){
+    try{const cs=new CompressionStream("deflate-raw"),w=cs.writable.getWriter();w.write(bytes);w.close();return "RU1:"+b64(new Uint8Array(await new Response(cs.readable).arrayBuffer()))}catch(e){}
+  }
+  return "RU0:"+b64(bytes);
+}
+async function readCode(txt){
+  const raw=txt.trim();
+  if(raw.charAt(0)==="{")return mergeState(JSON.parse(raw));
+  const t=raw.replace(/\s+/g,"");let json;
+  if(t.indexOf("RU1:")===0){
+    if(typeof DecompressionStream==="undefined")throw new Error("no-decompression");
+    const ds=new DecompressionStream("deflate-raw"),w=ds.writable.getWriter();w.write(unb64(t.slice(4)));w.close();json=await new Response(ds.readable).text();
+  }else if(t.indexOf("RU0:")===0)json=new TextDecoder().decode(unb64(t.slice(4)));
+  else throw new Error("format");
+  const o=JSON.parse(json),cards={};
+  for(const id in o.c){const a=o.c[id];cards[id]={s:a[0],d:a[1],last:a[2]*6e4,dueDay:a[3],reps:a[4],lapses:a[5]}}
+  return mergeState({upd:o.upd,cards:cards,set:o.set,daily:o.daily,streak:o.streak,gram:o.gram,bk:o.bk});
+}
+/* ===================== ALGORITHME DE RÉPÉTITION ESPACÉE (FSRS) ===================== */
+const W=[0.4872,1.4003,3.7145,13.8206,5.1618,1.2298,0.8975,0.031,1.6474,0.1367,1.0461,2.1072,0.0793,0.3246,1.587,0.2272,2.8755];
+const FF=19/81,DEC=-0.5,MAXI=365,RETENTION=0.9;
+const clampD=d=>Math.min(10,Math.max(1,d));
+const ivl=s=>Math.min(MAXI,Math.max(1,Math.round(s/FF*(Math.pow(RETENTION,1/DEC)-1))));
+function sched(c,g,now){
+  const n={s:0,d:0,last:now,reps:(c.reps||0)+1,lapses:c.lapses||0,dueDay:0};
+  if(!c.s){n.s=W[g-1];n.d=clampD(W[4]-(g-3)*W[5])}
+  else{
+    const t=Math.max(0,(now-c.last)/DAY),r=Math.pow(1+FF*t/c.s,DEC);
+    n.d=clampD(W[7]*W[4]+(1-W[7])*(c.d-W[6]*(g-3)));
+    if(g===1){n.s=Math.max(0.1,Math.min(c.s,W[11]*Math.pow(n.d,-W[12])*(Math.pow(c.s+1,W[13])-1)*Math.exp(W[14]*(1-r))));n.lapses++}
+    else{n.s=c.s*(1+Math.exp(W[8])*(11-n.d)*Math.pow(c.s,-W[9])*(Math.exp(W[10]*(1-r))-1)*(g===2?W[15]:1)*(g===4?W[16]:1))}
+  }
+  n.dueDay=dayNum(now)+ivl(n.s);return n;
+}
+const fmtDays=d=>d<1?"moins d'un jour":d===1?"1 jour":d<30?d+" jours":d<365?Math.round(d/30)+" mois":"1 an";
+/* ===================== AUDIO ===================== */
+let TTS=null,voiceRu=null,toastT=null,echoTok=0;
+const webOK=("speechSynthesis" in window)&&(typeof SpeechSynthesisUtterance!=="undefined");
+function pickVoice(){if(!webOK)return;try{voiceRu=speechSynthesis.getVoices().find(v=>/^ru/i.test(v.lang))||null}catch(e){}}
+if(webOK){pickVoice();try{speechSynthesis.addEventListener("voiceschanged",pickVoice)}catch(e){try{speechSynthesis.onvoiceschanged=pickVoice}catch(e2){}}}
+function toast(msg){const t=document.getElementById("toast");t.textContent=msg;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("on"),5200)}
+function note(msg,isErr){const e=document.getElementById("echo");if(e)e.textContent=msg;else if(isErr&&msg)toast(msg)}
+const clampR=r=>Math.min(1.5,Math.max(0.7,r||1));
+const errTxt=e=>e?(e.code||e.error||e.message||String(e)):"inconnue";
+const isQuiet=e=>!!e&&(e.code==="busy"||e.code==="rate_limited"||e.code==="viewer_stopped"||e.error==="interrupted"||e.error==="canceled");
+function webSpeak(text,rate){
+  return new Promise((res,rej)=>{
+    if(!webOK)return rej({code:"non-pris-en-charge"});
+    try{
+      speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(text);u.lang="ru-RU";if(voiceRu)u.voice=voiceRu;u.rate=Math.min(1.2,Math.max(0.5,clampR(rate)*0.95));
+      let started=false,done=false;
+      const to=setTimeout(()=>{if(!started&&!done){done=true;try{speechSynthesis.cancel()}catch(e){}rej({code:"aucun-son-démarré"})}},2500);
+      u.onstart=()=>{started=true};
+      u.onend=()=>{if(!done){done=true;clearTimeout(to);res()}};
+      u.onerror=e=>{if(!done){done=true;clearTimeout(to);rej({code:e.error||"erreur",error:e.error})}};
+      speechSynthesis.speak(u);
+    }catch(e){rej({code:"exception"})}
+  });
+}
+function ttsSpeak(text,rate){
+  if(!TTS)return Promise.reject({code:"indisponible"});
+  return TTS.speak(text,{language:"ru",rate:clampR(rate)});
+}
+function engines(){
+  const p=S.set.voice,a=[];
+  if(p==="device"){if(webOK)a.push("web")}
+  else if(p==="claude"){if(TTS)a.push("tts");else if(webOK)a.push("web")}
+  else{if(webOK&&voiceRu)a.push("web");if(TTS)a.push("tts");if(webOK&&!voiceRu)a.push("web")}
+  return a;
+}
+const canSpeak=()=>!!TTS||webOK;
+async function speak(text,rate){
+  const t=plainRu(text).replace(/…/g,"").trim();if(!t)return false;
+  const ens=engines();
+  if(!ens.length){note("Aucune voix disponible ici. Voir Réglages › Voix.",true);return false}
+  note("🔊 Lecture…");const fails=[];
+  for(const e of ens){
+    try{if(e==="web")await webSpeak(t,rate);else await ttsSpeak(t,rate);note("");return true}
+    catch(err){if(isQuiet(err)){note("");return false}fails.push((e==="web"?"appareil":"voix Claude")+" : "+errTxt(err))}
+  }
+  note("Pas de son ("+fails.join(" ; ")+"). Voir Réglages › Voix.",true);return false;
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function echo(text){
+  const tok=++echoTok,msg=m=>{const e=document.getElementById("echo");if(e)e.textContent=m};
+  const pause=Math.max(2200,plainRu(text).length*140);
+  for(const step of [[0.75,"Écoutez (lent)…"],[1,"Écoutez…"]]){
+    if(tok!==echoTok)return;msg("🔊 "+step[1]);const ok=await speak(text,step[0]);
+    if(!ok||tok!==echoTok)return;msg("🗣 À vous : répétez à voix haute");await sleep(pause);
+  }
+  if(tok===echoTok)msg("✔ Bien joué ! Recommencez autant que vous voulez.");
+}
+const sayOf=c=>c.say;
+async function testVoice(){
+  const out=document.getElementById("vtest");if(!out)return;
+  const log=m=>{out.textContent+=m+"\n"};out.textContent="";
+  log("Voix de l'appareil : "+(webOK?(voiceRu?"voix russe trouvée ("+voiceRu.name+")":"aucune voix russe trouvée"):"non prise en charge ici"));
+  log("Voix Claude : "+(TTS?"disponible":"non disponible"));
+  if(webOK){log("Essai de la voix de l'appareil…");try{await webSpeak("Здравствуйте",1);log("→ appareil : lecture terminée (l'avez-vous entendue ?)")}catch(e){log("→ appareil : échec ("+errTxt(e)+")")}}
+  if(TTS){log("Essai de la voix Claude…");try{await ttsSpeak("Здравствуйте",1);log("→ Claude : lecture terminée (l'avez-vous entendue ?)")}catch(e){log("→ Claude : échec ("+errTxt(e)+")")}}
+  if(!webOK&&!TTS)log("Aucune des deux voix n'est disponible dans ce contexte.");
+}
+/* ===================== UTILITAIRES ===================== */
+const V=document.getElementById("view");
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const isOff=c=>!!S.set.off[c.theme];
+function themeOrder(){return S.set.alphaFirst?ALPHA.concat(OTHER):OTHER.concat(ALPHA)}
+function rollDay(){const t=dayNum();if(S.daily.day!==t){S.daily={day:t,newN:0,revN:0,extra:0};save()}}
+function noteStreak(){const t=dayNum();if(S.streak.last!==t){S.streak.n=(S.streak.last===t-1)?S.streak.n+1:1;S.streak.last=t}}
+function counts(){
+  rollDay();const today=dayNum();let due=0,learn=0,mature=0,fresh=0;
+  CARDS.forEach(c=>{if(isOff(c))return;const x=S.cards[c.id];
+    if(!x){fresh++;return}if(x.dueDay<=today)due++;if(x.s>=21)mature++;else learn++});
+  const left=Math.max(0,S.set.newPerDay+S.daily.extra-S.daily.newN);
+  return{due,learn,mature,fresh,newToday:Math.min(left,fresh)};
+}
+function newCards(n){
+  const order=themeOrder(),pr=S.set.prio||[];
+  const rank=c=>{const p=pr.indexOf(c.theme);return p>=0?-1000+p:order.indexOf(c.theme)};
+  return CARDS.filter(c=>!isOff(c)&&!S.cards[c.id]).sort((a,b)=>rank(a)-rank(b)).slice(0,n);
+}
+/* ===================== VUES : ACCUEIL ET SESSION ===================== */
+let tab="home",mode="home",sess=null;
+function frontFace(c,dir){
+  const tag='<div class="tag">'+esc(c.theme)+'</div>';
+  if(dir==="ru"){
+    const pr=(S.set.showPron&&!c.alpha)?'<div class="pron">'+esc(c.pr)+'</div>':"";
+    return '<div class="face front">'+tag+'<div class="ru'+(c.alpha?' xl':'')+'">'+esc(c.ru)+'</div>'+pr+'<div class="hint">Dites la réponse à voix haute, puis touchez la carte</div></div>';
+  }
+  const q=c.alpha?'<div class="fr">Quelle lettre fait le son « '+esc(c.pr)+' » ?</div>':'<div class="fr">'+esc(c.fr)+'</div>';
+  return '<div class="face front">'+tag+q+'<div class="hint">Dites-le en russe, puis touchez la carte</div></div>';
+}
+function backFace(c,dir){
+  const tag='<div class="tag">'+esc(c.theme)+'</div>';
+  const note=c.note?'<div class="note">'+esc(c.note)+'</div>':"";
+  const ex=c.ex?'<div class="ex">'+esc(c.ex)+'</div>':"";
+  if(c.alpha){
+    const top=dir==="ru"?'<div class="ru">'+esc(c.pr)+'</div><div class="fr" style="font-size:1.05rem">'+esc(c.fr)+'</div>':'<div class="ru xl">'+esc(c.ru)+'</div><div class="pron">'+esc(c.pr)+'</div>';
+    return '<div class="face back">'+tag+top+ex+note+'</div>';
+  }
+  if(dir==="ru")return '<div class="face back">'+tag+'<div class="fr">'+esc(c.fr)+'</div><div class="pron">'+esc(c.pr)+'</div>'+note+'</div>';
+  return '<div class="face back">'+tag+'<div class="ru">'+esc(c.ru)+'</div><div class="pron">'+esc(c.pr)+'</div>'+note+'</div>';
+}
+function fullFace(c){
+  const note=c.note?'<div class="note">'+esc(c.note)+'</div>':"";
+  const ex=c.ex?'<div class="ex">'+esc(c.ex)+'</div>':"";
+  const ru='<div class="ru'+(c.alpha?' xl':'')+'">'+esc(c.ru)+'</div>';
+  const mid=c.alpha?'<div class="pron" style="font-size:1.5rem">'+esc(c.pr)+'</div><div class="fr" style="font-size:1.05rem">'+esc(c.fr)+'</div>':'<div class="pron" style="font-size:1.4rem">'+esc(c.pr)+'</div><div class="fr">'+esc(c.fr)+'</div>';
+  return '<div class="face full"><div class="tag">Nouvelle carte · '+esc(c.theme)+'</div>'+ru+mid+ex+note+'</div>';
+}
+const spk=(c,show)=>canSpeak()&&show?'<div class="row"><button class="btn sm" data-act="speak" data-id="'+esc(c.id)+'">🔊 Écouter</button><button class="btn sm" data-act="echo" data-id="'+esc(c.id)+'">🗣 Écho : écouter et répéter</button></div><div class="echo" id="echo"></div>':'<div class="echo" id="echo"></div>';
+function bkNote(){
+  if(cloud==="sync"||Object.keys(S.cards).length<10||Date.now()-(S.bk||0)<7*DAY)return "";
+  return '<div class="box" style="border-color:var(--warn)"><b>💾 Pensez à sauvegarder votre progression</b><p class="muted" style="margin:6px 0">Elle est gardée dans ce navigateur. Un code de sauvegarde vous permet de la retrouver ailleurs.</p><button class="btn sm" data-act="gosettings">Créer mon code</button></div>';
+}
+function installNote(){
+  if(HAS_CLAUDE||S.set.noInstall)return "";
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  if(!ios||navigator.standalone)return "";
+  return '<div class="box"><b>📲 Installez l\'application sur l\'écran d\'accueil</b><p class="muted" style="margin:6px 0">Dans Safari, touchez le bouton Partager (le carré avec une flèche), puis « Sur l\'écran d\'accueil ». Elle s\'ouvre alors comme une vraie application, même sans réseau. Faites-le avant de commencer : l\'icône a sa propre progression, séparée de celle de Safari.</p><button class="btn sm ghost" data-act="noinstall">Plus tard</button></div>';
+}
+function viewHome(){
+  mode="home";const c=counts();
+  const th=themeOrder().map(t=>{
+    const list=CARDS.filter(x=>x.theme===t);const seen=list.filter(x=>S.cards[x.id]).length;
+    return '<div class="th"><div>'+esc(t)+(S.set.off[t]?' <small>(désactivé)</small>':'')+'<br><small>'+seen+' vues sur '+list.length+'</small></div><div class="prog"><i style="width:'+Math.round(100*seen/list.length)+'%"></i></div></div>';
+  }).join("");
+  const total=c.due+c.newToday;
+  const tip=!Object.keys(S.cards).length?'<p class="muted">Première étape : l\'alphabet. Il se découvre en environ 3 jours, par petits groupes, puis les mots et phrases du quotidien arrivent.</p>':'';
+  V.innerHTML=installNote()+bkNote()+'<div class="box"><h2>Aujourd\'hui</h2>'+
+    '<div class="stats"><div><b>'+c.due+'</b><span>à revoir</span></div><div><b>'+c.newToday+'</b><span>nouvelles</span></div><div><b>'+c.mature+'</b><span>bien acquises</span></div></div>'+tip+
+    '<button class="btn main" data-act="start"'+(total?'':' disabled')+'>'+(total?'Commencer la session ('+total+' cartes)':'Rien à faire pour le moment')+'</button>'+
+    (c.fresh>c.newToday?'<div class="row"><button class="btn sm" data-act="more">+ 5 nouvelles cartes</button></div>':'')+
+    (total?'':'<p class="muted">Bravo ! Revenez demain : l\'algorithme choisit les cartes qui sont sur le point d\'être oubliées.</p>')+'</div>'+
+    '<div class="box"><h2>Progression par paquet</h2>'+th+'</div><div id="cloudnote" class="cloud">'+cloudHTML()+'</div>';
+}
+function startSession(only){
+  rollDay();const today=dayNum();
+  const due=shuffle(CARDS.filter(c=>!isOff(c)&&S.cards[c.id]&&S.cards[c.id].dueDay<=today)).map(c=>({id:c.id,kind:"rev",dir:pickDir()}));
+  const fresh=(only?CARDS.filter(c=>c.theme===only&&!S.cards[c.id]&&!isOff(c)).slice(0,10):newCards(counts().newToday)).map(c=>({id:c.id,kind:"intro",dir:"ru"}));
+  const k=Math.max(1,Math.floor(due.length/(fresh.length+1))),q=[];let di=0,ni=0;
+  while(di<due.length||ni<fresh.length){for(let j=0;j<k&&di<due.length;j++)q.push(due[di++]);if(ni<fresh.length)q.push(fresh[ni++])}
+  sess={q:q,total:q.length,done:0,good:0,again:0,flip:false};mode="session";
+}
+function pickDir(){const d=S.set.dir;return d==="ru-fr"?"ru":d==="fr-ru"?"fr":(Math.random()<0.5?"ru":"fr")}
+function insertAt(it,pos){sess.q.splice(Math.min(pos,sess.q.length),0,it)}
+function viewSession(){
+  echoTok++;
+  if(!sess.q.length){return viewDone()}
+  const it=sess.q[0],c=BYID[it.id],pct=Math.round(100*sess.done/Math.max(1,sess.total));
+  const top='<div class="row" style="align-items:center"><span class="muted">Restant : '+sess.q.length+'</span><button class="link" data-act="quit" style="text-align:right">Quitter</button></div><div class="prog"><i style="width:'+pct+'%"></i></div>';
+  if(it.kind==="intro"){
+    V.innerHTML=top+'<div class="scene"><div class="card" style="cursor:default">'+fullFace(c)+'</div></div>'+spk(c,true)+
+      '<button class="btn main" data-act="intro">J\'ai compris, continuer</button><p class="muted" style="text-align:center">Vous serez interrogé sur cette carte dans quelques instants.</p>';
+    if(S.set.auto)speak(sayOf(c),1);return;
+  }
+  const flipped=sess.flip;
+  const showAudio=it.dir==="ru"||flipped;
+  let acts;
+  if(!flipped)acts='<button class="btn main" data-act="show">Voir la réponse</button>';
+  else{
+    const lab=["À revoir","Difficile","Bien","Facile"];
+    acts='<div class="grade">'+[1,2,3,4].map(g=>{
+      let sub="";if(it.kind!=="again"){const prev=S.cards[it.id]||{};sub=g===1?"cette session":fmtDays(ivl(sched(prev,g,Date.now()).s))}else sub=g===1?"encore":"terminé";
+      return '<button class="g'+g+'" data-act="rate" data-g="'+g+'">'+lab[g-1]+'<small>'+sub+'</small></button>'}).join("")+'</div>';
+  }
+  V.innerHTML=top+'<div class="scene"><div class="card'+(flipped?' flip':'')+'" data-act="flipcard">'+frontFace(c,it.dir)+backFace(c,it.dir)+'</div></div>'+spk(c,showAudio)+acts;
+}
+function viewDone(){
+  mode="done";const pc=sess.total?Math.round(100*sess.good/Math.max(1,sess.done)):0;
+  V.innerHTML='<div class="box" style="text-align:center"><div class="big">🎉</div><h2 style="margin-top:8px">Session terminée</h2>'+
+    '<p>'+sess.done+' cartes travaillées · '+pc+' % réussies du premier coup</p>'+
+    '<p class="muted">Série en cours : '+S.streak.n+' jour'+(S.streak.n>1?'s':'')+'. Les cartes difficiles reviendront bientôt ; les faciles dans plusieurs jours.</p>'+
+    '<button class="btn main" data-act="home">Retour</button></div>';
+  save();
+}
+function rate(g){
+  const it=sess.q.shift(),c=BYID[it.id],now=Date.now();
+  if(it.kind==="learn"||it.kind==="rev"){S.cards[c.id]=sched(S.cards[c.id]||{},g,now);S.daily.revN++;noteStreak()}
+  if(g===1){sess.again++;it.kind="again";insertAt(it,3)}
+  else{sess.done++;if(g>=3)sess.good++}
+  sess.flip=false;save();viewSession();
+  if(S.set.auto&&false)speak(sayOf(c),1);
+}
+/* ===================== VUE : CARTES LIBRES ===================== */
+const br={theme:"Tous",i:0,flip:false,dir:"ru",deck:[],custom:null};
+function brDeck(){br.deck=br.custom||CARDS.filter(c=>br.theme==="Tous"||c.theme===br.theme);if(br.i>=br.deck.length)br.i=0}
+function viewBrowse(){
+  brDeck();const c=br.deck[br.i];
+  const chips=["Tous"].concat(ALPHA,OTHER).map(t=>'<button class="chip" data-act="bt" data-t="'+esc(t)+'" aria-pressed="'+(t===br.theme)+'">'+esc(t)+'</button>').join("");
+  V.innerHTML='<div class="chips">'+chips+'</div><div class="row"><button class="btn sm" data-act="bdir">'+(br.dir==="ru"?"Sens : russe → français":"Sens : français → russe")+'</button><button class="btn sm" data-act="bshuf">Mélanger</button></div>'+
+    '<div class="muted" style="text-align:center">Carte '+(br.i+1)+' sur '+br.deck.length+' · parcours libre (sans calendrier)</div>'+
+    '<div class="scene"><div class="card'+(br.flip?' flip':'')+'" data-act="bflip">'+frontFace(c,br.dir)+backFace(c,br.dir)+'</div></div>'+spk(c,br.dir==="ru"||br.flip)+
+    '<div class="row"><button class="btn" data-act="bprev">‹ Précédente</button><button class="btn main" data-act="bnext">Suivante ›</button></div>';
+}
+/* ===================== VUE : QUIZ ET DICTÉE ===================== */
+let qz=null;
+const NOR=s=>s.toLowerCase().replace(/[́']/g,"").replace(/ё/g,"е").replace(/[…?!.,;:«»"()—-]/g,"").replace(/\s+/g," ").trim();
+function viewQuizMenu(){
+  qz=null;
+  V.innerHTML='<div class="box"><h2>Quiz</h2><p class="muted">Ces exercices complètent la révision quotidienne ; ils ne changent pas le calendrier des cartes. 10 questions par série, avec les cartes que vous avez déjà vues (ou toutes, au début).</p>'+
+    '<button class="btn" data-act="qstart" data-type="read">👀 Lire et choisir la traduction</button><br>'+
+    '<button class="btn" data-act="qstart" data-type="listen"'+(canSpeak()?'':' disabled')+'>👂 Écouter et choisir la traduction</button><br>'+
+    '<button class="btn" data-act="qstart" data-type="dict"'+(canSpeak()?'':' disabled')+'>✍️ Dictée : écouter et écrire en cyrillique</button>'+
+    (canSpeak()?'':'<p class="muted">L\'audio n\'est pas disponible ici : seul le quiz de lecture fonctionne.</p>')+'</div>';
+}
+function qStart(type){
+  let seen=CARDS.filter(c=>S.cards[c.id]&&!isOff(c));
+  let pool=seen.length>=6?seen:CARDS.filter(c=>!isOff(c));
+  if(type!=="read"){pool=pool.filter(c=>!c.alpha);if(pool.length<6)pool=CARDS.filter(c=>!c.alpha&&!isOff(c))}
+  qz={type:type,items:shuffle(pool).slice(0,10),i:0,score:0,miss:[],ans:null,opts:null};
+  qOpts();viewQuiz();
+}
+function qOpts(){
+  const c=qz.items[qz.i];qz.ans=null;qz.typed="";
+  if(!c)return;
+  if(qz.type==="dict"){qz.opts=null;return}
+  const key=x=>c.alpha?x.pr:x.fr,correct=key(c);
+  const same=shuffle(CARDS.filter(x=>x.id!==c.id&&x.alpha===c.alpha&&x.theme===c.theme)),rest=shuffle(CARDS.filter(x=>x.id!==c.id&&x.alpha===c.alpha&&x.theme!==c.theme));
+  const o=[correct];same.concat(rest).forEach(x=>{if(o.length<4&&o.indexOf(key(x))<0)o.push(key(x))});
+  qz.opts=shuffle(o);
+}
+function viewQuiz(){
+  if(qz.i>=qz.items.length){
+    V.innerHTML='<div class="box" style="text-align:center"><div class="big">'+qz.score+' / '+qz.items.length+'</div><h2 style="margin-top:8px">Série terminée</h2>'+
+      (qz.miss.length?'<p class="muted">À retravailler :</p>'+qz.miss.map(id=>{const c=BYID[id];return '<p><b>'+esc(c.ru)+'</b> — '+esc(c.alpha?c.pr:c.fr)+'</p>'}).join(""):'<p>Sans faute, bravo !</p>')+
+      '<button class="btn main" data-act="qagain">Rejouer</button><br><button class="btn" data-act="qmenu">Retour</button></div>';return;
+  }
+  const c=qz.items[qz.i],head='<div class="muted" style="text-align:center">Question '+(qz.i+1)+' sur '+qz.items.length+'</div>';
+  if(qz.type==="dict"){
+    const done=qz.ans!==null;
+    V.innerHTML=head+'<div class="box" style="text-align:center"><p>Écoutez, puis écrivez le mot ou la phrase en russe.</p><button class="btn main" data-act="speak" data-id="'+esc(c.id)+'">🔊 Écouter</button>'+
+      '<div class="row"><button class="btn sm" data-act="speakslow" data-id="'+esc(c.id)+'">🐢 Plus lentement</button></div></div>'+
+      '<input class="field" id="dict" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Écrivez ici…" value="'+esc(qz.typed||"")+'"'+(done?' readonly':'')+'>'+
+      (done?'':'<div class="kb">'+"абвгдеёжзийклмнопрстуфхцчшщъыьэюя".split("").map(l=>'<button data-act="key" data-ch="'+l+'">'+l+'</button>').join("")+'<button data-act="key" data-ch=" " style="flex-basis:30%">espace</button><button data-act="keydel" style="flex-basis:20%">⌫</button></div>')+
+      (done?'<div class="box" style="margin-top:12px;border-color:'+(qz.ans?'var(--ok)':'var(--accent)')+'"><b>'+(qz.ans?'Correct !':'Pas tout à fait.')+'</b><br><span class="ru" style="font-size:1.6rem">'+esc(c.ru)+'</span><br><span class="pron">'+esc(c.pr)+'</span><br>'+esc(c.fr)+'</div><button class="btn main" data-act="qnext">Suivante</button>':'<button class="btn main" data-act="qcheck">Vérifier</button>');
+    return;
+  }
+  const done=qz.ans!==null,correct=c.alpha?c.pr:c.fr;
+  const q=qz.type==="read"?'<div class="box" style="text-align:center"><div class="ru'+(c.alpha?' xl':'')+'">'+esc(c.ru)+'</div></div>':'<div class="box" style="text-align:center"><p>Écoutez, puis choisissez le sens.</p><button class="btn main" data-act="speak" data-id="'+esc(c.id)+'">🔊 Écouter</button></div>';
+  V.innerHTML=head+q+qz.opts.map((o,i)=>'<button class="opt'+(done?(o===correct?' ok':(i===qz.ans?' bad':'')):'')+'" data-act="qpick" data-i="'+i+'"'+(done?' disabled':'')+'>'+esc(o)+'</button>').join("")+
+    (done?'<p class="muted" style="text-align:center">'+(qz.opts[qz.ans]===correct?'Correct !':'Réponse : '+esc(correct))+' · '+esc(c.pr)+'</p><button class="btn main" data-act="qnext">Suivante</button>':'');
+  if(qz.type==="listen"&&!done&&!qz.played){qz.played=1}
+}
+/* ===================== VUE : GRAMMAIRE ===================== */
+let gl=null;
+const lessonCards=L=>L.theme?CARDS.filter(c=>c.theme===L.theme):[];
+function viewGram(){
+  gl=null;
+  V.innerHTML='<div class="box"><h2>Grammaire de base</h2><p class="muted">10 leçons courtes avec exemples audio, exercices et cartes à réviser. Les phrases complètes vous font retenir la forme avec le mot.</p></div>'+
+    LESSONS.map(L=>{
+      const cs=lessonCards(L),seen=cs.filter(c=>S.cards[c.id]).length,g=S.gram[L.n];
+      return '<button class="lesson" data-act="lesson" data-n="'+L.n+'"><b>'+L.n+'. '+esc(L.title)+'</b><span class="muted">'+esc(L.sum)+'</span><span class="muted">'+(cs.length?seen+' cartes vues sur '+cs.length+' · ':'')+(g?'exercices : '+g.best+' sur '+g.total:'exercices à faire')+'</span></button>';
+    }).join("");
+}
+function viewLesson(){
+  const L=LESSONS[gl.n-1],cs=lessonCards(L);
+  let h='<button class="link" data-act="glback">‹ Toutes les leçons</button><div class="box doc"><h2>'+L.n+'. '+esc(L.title)+'</h2>'+fixStress(L.body)+'</div>';
+  if(cs.length){
+    h+='<div class="box"><h2>Exemples</h2>'+cs.map(c=>'<div class="exr"><div><b class="ru2">'+esc(c.ru)+'</b><br><span class="pron" style="font-size:.9rem">'+esc(c.pr)+'</span><br>'+esc(c.fr)+'<br><span class="muted">'+esc(c.note)+'</span></div>'+(canSpeak()?'<button class="btn sm" data-act="speak" data-id="'+esc(c.id)+'">🔊</button>':'')+'</div>').join("")+
+      '<p class="muted">Ces '+cs.length+' phrases sont aussi des cartes de révision.</p><button class="btn main" data-act="glstudy">Étudier ces cartes maintenant</button></div>';
+  }
+  const q=L.quiz[gl.qi];
+  h+='<div class="box"><h2>Exercices</h2>';
+  if(gl.fin){
+    h+='<div style="text-align:center"><div class="big">'+gl.score+' / '+L.quiz.length+'</div><p class="muted">'+(gl.score===L.quiz.length?'Sans faute, bravo !':'Relisez la leçon puis recommencez : se tester est ce qui fait progresser.')+'</p><button class="btn" data-act="glagain">Recommencer</button></div>';
+  }else{
+    h+='<p class="muted">Question '+(gl.qi+1)+' sur '+L.quiz.length+'</p><p><b>'+esc(fixStress(q[0]))+'</b></p>'+
+      q[1].map((o,i)=>'<button class="opt'+(gl.ans!==null?(i===q[2]?' ok':(i===gl.ans?' bad':'')):'')+'" data-act="glpick" data-i="'+i+'"'+(gl.ans!==null?' disabled':'')+'>'+esc(o)+'</button>').join("")+
+      (gl.ans!==null?'<p class="muted">'+esc(fixStress(q[3]))+'</p><button class="btn main" data-act="glnext">'+(gl.qi+1>=L.quiz.length?'Voir le score':'Suivante')+'</button>':'');
+  }
+  V.innerHTML=h+'</div>';
+}
+function studyTheme(t){
+  if(S.set.off[t]){delete S.set.off[t];save()}
+  tab="home";gl=null;startSession(t);draw();
+}
+/* ===================== VUE : MÉTHODE ===================== */
+function viewMethod(){
+  V.innerHTML='<div class="box doc"><h2>Ce que dit la recherche, et comment l\'application s\'en sert</h2>'+
+  '<p class="muted">Les points marqués <span class="tagl">étude</span> s\'appuient sur des travaux scientifiques ; ceux marqués <span class="tagl">avis</span> viennent de sites pédagogiques et sont moins solides.</p>'+
+  '<h3>1. L\'alphabet d\'abord <span class="tagl">avis</span></h3><p>Plusieurs guides recommandent d\'apprendre le cyrillique en premier, en quelques jours à quelques semaines, par groupes de lettres plutôt qu\'en une liste, et avec de vrais mots dès le début. Une analyse des 5 000 mots les plus fréquents du russe note qu\'environ 21 % sont des mots internationaux : savoir lire permet donc de reconnaître vite beaucoup de mots.</p><p><b>Dans l\'app :</b> 4 groupes de lettres (amies, faux amis, nouvelles, signes), avec un mot d\'exemple et un moyen mnémotechnique, puis un paquet de mots que vous savez déjà lire.</p>'+
+  '<h3>2. Se tester plutôt que relire <span class="tagl">étude</span></h3><p>L\'effet de test est l\'un des résultats les plus solides en psychologie de l\'apprentissage. Dans une expérience classique sur du vocabulaire étranger, relire encore n\'améliorait pas le rappel différé, alors que se tester l\'améliorait beaucoup ; et les élèves se trompaient sur leur propre niveau.</p><p><b>Dans l\'app :</b> la réponse est toujours cachée. Dites-la à voix haute avant de retourner la carte, puis notez-vous honnêtement.</p>'+
+  '<h3>3. Répétition espacée avec FSRS <span class="tagl">étude</span></h3><p>FSRS est un algorithme ouvert, publié en 2022, qui estime pour chaque carte la probabilité que vous l\'ayez oubliée. Dans les comparaisons publiques, il prédit mieux l\'oubli que l\'ancien algorithme SM-2 pour la grande majorité des utilisateurs, et Anki l\'a intégré en 2023.</p><p><b>Dans l\'app :</b> chaque note (À revoir, Difficile, Bien, Facile) fixe la date de la prochaine révision, visée à 90 % de mémorisation. Ce sont les réglages par défaut de l\'algorithme, non personnalisés sur vos données.</p>'+
+  '<h3>4. Des phrases et des mots fréquents <span class="tagl">avis</span></h3><p>Les guides conseillent d\'apprendre d\'abord le vocabulaire le plus fréquent, de préférence dans des phrases d\'exemple plutôt que des mots isolés, et d\'attacher les formes grammaticales au mot (le russe décline beaucoup).</p><p><b>Dans l\'app :</b> des expressions utiles et des mots essentiels. La grammaire de base est dans l\'onglet Grammaire.</p>'+
+  '<h3>5. L\'accent tonique et les voyelles <span class="tagl">étude</span></h3><p>Dans une étude sur des apprenants, l\'accent de mot est apparu comme le problème de prononciation le plus important du russe. Les voyelles non accentuées se réduisent : le « о » sans accent sonne « a » (Москва se dit « mask-VA »). L\'accent change parfois le sens : за\'мок (château) et замо\'к (serrure).</p><p><b>Dans l\'app :</b> un accent aigu est marqué sur chaque mot russe, et la syllabe accentuée est en MAJUSCULES dans la prononciation.</p>'+
+  '<h3>6. Écouter et répéter (shadowing) <span class="tagl">étude</span></h3><p>Une revue systématique conclut que répéter à voix haute juste après l\'audio améliore l\'intelligibilité, la fluidité et la mélodie de la phrase ; l\'effet sur les sons isolés est incertain.</p><p><b>Dans l\'app :</b> le bouton « Écho » joue la phrase lentement, vous laisse répéter, puis la rejoue à vitesse normale.</p>'+
+  '<h3>7. Mnémotechniques : avec modération <span class="tagl">étude</span></h3><p>La méthode du mot-clé aide à retenir au départ, mais ses bénéfices à long terme sont discutés ; elle marche mieux combinée à des tests de rappel et à des images.</p><p><b>Dans l\'app :</b> utilisées pour l\'alphabet seulement, toujours suivies de tests espacés.</p>'+
+  '<h3>8. La grammaire avec les mots <span class="tagl">étude</span></h3><p>Le russe est une langue très fléchie : apprendre un mot oblige aussi à maîtriser ses formes, ce qui alourdit le vocabulaire (travaux de L. Janda sur l\'apprentissage du russe).</p><p><b>Dans l\'app :</b> de petites leçons, puis des phrases complètes à réviser avec le même calendrier que les mots, pour retenir la forme avec le mot plutôt que des tableaux d\'un bloc.</p><h3>Votre routine conseillée</h3><ol><li>10 à 15 minutes : « Réviser » chaque jour (la régularité compte plus que la durée).</li><li>3 minutes : 2 ou 3 phrases avec « Écho ».</li><li>Quelques minutes : un quiz ou une dictée, 2 à 3 fois par semaine.</li><li>Une leçon de grammaire (et ses exercices) deux fois par semaine.</li><li>Dès les premières semaines, écoutez du russe réel (podcasts, vidéos) et parlez avec une personne.</li></ol>'+
+  '<h3>Limites honnêtes</h3><p>La voix est synthétique : complétez avec des voix de locuteurs natifs. L\'app ne remplace pas la conversation réelle, et la grammaire se limite aux bases (pas de tables complètes des cas, ni d\'aspect des verbes). Les estimations de durée varient ; celle de l\'institut américain FSI, souvent citée, est d\'environ 1 100 heures pour un niveau professionnel en russe.</p>'+
+  '<h3>Sources</h3><ul>'+
+  [["Rowland (2014), méta-analyse de l\'effet de test","https://pubmed.ncbi.nlm.nih.gov/25150680/"],["Karpicke et Roediger (2008), l\'importance du rappel","https://pubmed.ncbi.nlm.nih.gov/18276894/"],["Documentation Anki : SM-2 et FSRS","https://faqs.ankiweb.net/what-spaced-repetition-algorithm"],["Comparatif public des algorithmes de répétition espacée","https://expertium.github.io/Benchmark.html"],["Comer, les 5 000 mots les plus fréquents du russe","https://pdxscholar.library.pdx.edu/wll_fac/148"],["Prononciation du russe : difficultés des apprenants","https://journals.uvic.ca/index.php/arbutus/article/view/9064/2666"],["Réduction vocalique en russe","https://en.wikipedia.org/wiki/Vowel_reduction_in_Russian"],["Revue systématique du shadowing (Oxford)","https://ora.ox.ac.uk/objects/uuid:3104cae1-3a6b-400a-b173-de44384238d2"],["Méthode du mot-clé et rappel (2024)","https://pmc.ncbi.nlm.nih.gov/articles/PMC10839596"],["Bénéfices à long terme du mot-clé","https://stars.library.ucf.edu/scopus1990/2462"],["Janda (2019), apprendre le vocabulaire et les formes du russe","https://core.ac.uk/download/392178271.pdf"],["Alphabet russe par groupes (Polyglottist)","https://www.polyglottistlanguageacademy.com/language-culture-travelling-blog/2026/3/30/how-to-learn-russian-alphabet-fast"],["Par où commencer en russe (Noun Town)","https://noun.town/blog/learning-russian-where-to-actually-start/"]].map(s=>'<li><a href="'+s[1]+'">'+s[0]+'</a></li>').join("")+'</ul></div>';
+}
+/* ===================== VUE : RÉGLAGES ===================== */
+function sw(act,on,label,sub){return '<div class="set"><div>'+label+(sub?'<br><span class="muted">'+sub+'</span>':'')+'</div><button class="sw" data-act="'+act+'" aria-pressed="'+on+'" aria-label="'+esc(label)+'"></button></div>'}
+let resetArm=false,codeText="";
+function viewSettings(){
+  const s=S.set;
+  const seg=(act,opts,cur)=>'<div class="seg">'+opts.map(o=>'<button data-act="'+act+'" data-v="'+o[0]+'" aria-pressed="'+(String(cur)===String(o[0]))+'">'+o[1]+'</button>').join("")+'</div>';
+  V.innerHTML='<div class="box"><h2>Apprentissage</h2><div class="set" style="display:block"><div>Nouvelles cartes par jour</div><div style="margin-top:8px">'+seg("setnew",[[5,"5"],[10,"10"],[15,"15"],[20,"20"]],s.newPerDay)+'</div></div>'+
+    '<div class="set" style="display:block"><div>Sens des cartes révisées</div><div style="margin-top:8px">'+seg("setdir",[["ru-fr","Russe → français"],["fr-ru","Français → russe"],["mixte","Mixte"]],s.dir)+'</div></div>'+
+    sw("tgpron",s.showPron,"Prononciation sur le recto","Affichée sous le mot russe (jamais pour les lettres)")+
+    sw("tgauto",s.auto,"Lecture automatique","Lit à voix haute les nouvelles cartes et les réponses")+
+    sw("tgalpha",s.alphaFirst,"Commencer par l'alphabet","Recommandé pour débuter")+'</div>'+
+    '<div class="box"><h2>Voix</h2><div class="set" style="display:block"><div>Quelle voix utiliser ?</div><div style="margin-top:8px">'+seg("setvoice",HAS_CLAUDE?[["auto","Automatique"],["device","Appareil"],["claude","Claude"]]:[["auto","Automatique"],["device","Appareil"]],s.voice)+'</div></div>'+
+    '<p class="muted">'+(HAS_CLAUDE?'Automatique : la voix de l\'appareil si une voix russe est installée, sinon la voix Claude.':'La voix russe vient de votre appareil. Si vous n\'entendez rien, installez une voix russe (voir ci-dessous).')+'</p>'+
+    '<div class="row"><button class="btn sm" data-act="vtest">🔊 Tester la voix</button></div><pre id="vtest" class="vt"></pre>'+
+    '<p class="muted"><b>Pas de son ?</b> Vérifiez : 1) l\'interrupteur de sonnerie sur le côté de l\'iPhone (pas en mode silencieux) et le volume ; 2) sur iPhone, Réglages › Accessibilité › Contenu énoncé › Voix › Russe, puis téléchargez une voix ; '+(HAS_CLAUDE?'3) essayez l\'autre voix ci-dessus ; 4) ouvrez le lien dans Safari plutôt que dans l\'application Claude.':'3) fermez puis rouvrez l\'application après avoir téléchargé la voix.')+'</p></div>'+
+    (HAS_CLAUDE?'':'<div class="box"><h2>Partager</h2><p class="muted">Envoyez l\'application à un proche : chacun garde sa propre progression.</p><div class="row"><button class="btn sm" data-act="share">Envoyer le lien</button> <a class="btn sm ghost" href="index.html">Page d\'accueil</a></div></div>')+'<div class="box"><h2>Paquets actifs</h2>'+themeOrder().map(t=>sw("tgtheme",!s.off[t],esc(t)).replace('data-act="tgtheme"','data-act="tgtheme" data-t="'+esc(t)+'"')).join("")+'</div>'+
+    '<div class="box"><h2>Sauvegarde de ma progression</h2><div id="cloudnote" class="cloud">'+cloudHTML()+'</div>'+
+    '<p class="muted">Chaque personne qui ouvre le lien a sa propre progression, indépendante de celle des autres.</p>'+
+    '<p class="muted">Pour ne jamais la perdre (nouveau téléphone, navigateur vidé), créez votre code de sauvegarde et gardez-le dans vos notes. Collez-le plus tard, n\'importe où, pour tout retrouver.</p>'+
+    '<div class="row"><button class="btn sm" data-act="mkcode">Créer mon code de sauvegarde</button></div>'+
+    (codeText!==""?'<textarea class="field" id="bk" readonly spellcheck="false">'+esc(codeText)+'</textarea><div class="row"><button class="btn sm" data-act="copy">Copier le code</button></div>':'')+
+    '<p class="muted">Dernier code créé : '+(S.bk?new Date(S.bk).toLocaleDateString("fr-FR"):"jamais")+'</p>'+
+    '<p style="margin:14px 0 4px"><b>Restaurer depuis un code</b></p><textarea class="field" id="rs" spellcheck="false" placeholder="Collez votre code ici"></textarea><p class="muted">La restauration remplace la progression de cet appareil.</p><div class="row"><button class="btn sm" data-act="restore">Restaurer</button></div>'+
+    '</div><div class="box"><h2>Zone sensible</h2><button class="btn danger" data-act="reset">'+(resetArm?'Confirmer : tout effacer':'Effacer toute ma progression')+'</button></div>';
+}
+/* ===================== ACTIONS ===================== */
+function draw(){
+  document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-current",String(b.dataset.tab===tab)));
+  document.getElementById("streak").textContent=S.streak.n>0&&S.streak.last>=dayNum()-1?"🔥 "+S.streak.n+" jour"+(S.streak.n>1?"s":""):"";
+  if(tab==="home"){if(mode==="session"&&sess)viewSession();else if(mode==="done"&&sess)viewDone();else viewHome()}
+  else if(tab==="gram"){if(gl)viewLesson();else viewGram()}
+  else if(tab==="browse")viewBrowse();
+  else if(tab==="quiz"){if(qz)viewQuiz();else viewQuizMenu()}
+  else if(tab==="method")viewMethod();else viewSettings();
+  window.scrollTo(0,0);
+}
+document.getElementById("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;tab=b.dataset.tab;resetArm=false;draw()});
+V.addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]");if(!b||b.disabled)return;const a=b.dataset.act;
+  const cur=()=>b.dataset.id?BYID[b.dataset.id]:null;
+  switch(a){
+    case "start":startSession();draw();break;
+    case "more":S.daily.extra+=5;save();viewHome();break;
+    case "home":mode="home";sess=null;viewHome();break;
+    case "quit":mode="home";sess=null;echoTok++;draw();break;
+    case "flipcard":if(sess&&sess.q[0]&&sess.q[0].kind!=="intro"){sess.flip=true;viewSession();if(S.set.auto)speak(sayOf(BYID[sess.q[0].id]),1)}break;
+    case "show":sess.flip=true;viewSession();if(S.set.auto)speak(sayOf(BYID[sess.q[0].id]),1);break;
+    case "rate":rate(+b.dataset.g);break;
+    case "intro":{const it=sess.q.shift();S.daily.newN++;it.kind="learn";it.dir="ru";insertAt(it,5);sess.flip=false;save();viewSession();break}
+    case "speak":speak(sayOf(cur()),1);break;
+    case "speakslow":speak(sayOf(cur()),0.7);break;
+    case "echo":echo(sayOf(cur()));break;
+    case "bt":br.theme=b.dataset.t;br.custom=null;br.i=0;br.flip=false;viewBrowse();break;
+    case "bdir":br.dir=br.dir==="ru"?"fr":"ru";br.flip=false;viewBrowse();break;
+    case "bshuf":br.custom=shuffle(CARDS.filter(c=>br.theme==="Tous"||c.theme===br.theme));br.i=0;br.flip=false;viewBrowse();break;
+    case "bflip":br.flip=!br.flip;viewBrowse();break;
+    case "bnext":br.i=(br.i+1)%br.deck.length;br.flip=false;viewBrowse();break;
+    case "bprev":br.i=(br.i-1+br.deck.length)%br.deck.length;br.flip=false;viewBrowse();break;
+    case "qstart":qStart(b.dataset.type);break;
+    case "qagain":qStart(qz.type);break;
+    case "qmenu":qz=null;viewQuizMenu();break;
+    case "qpick":{const c=qz.items[qz.i],correct=c.alpha?c.pr:c.fr;qz.ans=+b.dataset.i;if(qz.opts[qz.ans]===correct)qz.score++;else qz.miss.push(c.id);viewQuiz();break}
+    case "qnext":qz.i++;qOpts();viewQuiz();if(qz.type==="dict"&&qz.i<qz.items.length)speak(sayOf(qz.items[qz.i]),1);break;
+    case "key":{const f=document.getElementById("dict");f.value+=b.dataset.ch;qz.typed=f.value;break}
+    case "keydel":{const f=document.getElementById("dict");f.value=f.value.slice(0,-1);qz.typed=f.value;break}
+    case "qcheck":{const c=qz.items[qz.i],f=document.getElementById("dict");qz.typed=f.value;const ok=NOR(f.value)===NOR(plainRu(c.ru));qz.ans=ok;if(ok)qz.score++;else qz.miss.push(c.id);viewQuiz();break}
+    case "lesson":gl={n:+b.dataset.n,qi:0,ans:null,score:0,fin:false};viewLesson();window.scrollTo(0,0);break;
+    case "glback":gl=null;viewGram();break;
+    case "glpick":{const q=LESSONS[gl.n-1].quiz[gl.qi];gl.ans=+b.dataset.i;if(gl.ans===q[2])gl.score++;viewLesson();break}
+    case "glnext":{const L=LESSONS[gl.n-1];gl.qi++;gl.ans=null;if(gl.qi>=L.quiz.length){gl.fin=true;const g=S.gram[L.n]||{best:0,total:L.quiz.length};g.best=Math.max(g.best,gl.score);g.total=L.quiz.length;S.gram[L.n]=g;save()}viewLesson();break}
+    case "glagain":gl.qi=0;gl.ans=null;gl.score=0;gl.fin=false;viewLesson();break;
+    case "glstudy":studyTheme(LESSONS[gl.n-1].theme);break;
+    case "setvoice":S.set.voice=b.dataset.v;save();viewSettings();break;
+    case "vtest":testVoice();break;
+    case "setnew":S.set.newPerDay=+b.dataset.v;save();viewSettings();break;
+    case "setdir":S.set.dir=b.dataset.v;save();viewSettings();break;
+    case "tgpron":S.set.showPron=!S.set.showPron;save();viewSettings();break;
+    case "tgauto":S.set.auto=!S.set.auto;save();viewSettings();break;
+    case "tgalpha":S.set.alphaFirst=!S.set.alphaFirst;save();viewSettings();break;
+    case "tgtheme":{const t=b.dataset.t;if(S.set.off[t])delete S.set.off[t];else S.set.off[t]=true;save();viewSettings();break}
+    case "share":{const u=new URL("index.html",location.href).href,d={title:"Apprendre le russe",text:"Une application pour apprendre le russe : alphabet, mots du quotidien, grammaire, voix.",url:u};if(navigator.share){navigator.share(d).catch(()=>{})}else{try{navigator.clipboard.writeText(u).then(()=>toast("Lien copié."))}catch(err){toast(u)}}break}
+    case "noinstall":S.set.noInstall=true;save();viewHome();break;
+    case "mkcode":makeCode().then(c=>{codeText=c;S.bk=Date.now();save();viewSettings()});break;
+    case "gosettings":tab="settings";draw();break;
+    case "copy":{const ta=document.getElementById("bk");try{navigator.clipboard.writeText(ta.value).then(()=>toast("Copié. Collez-le dans vos notes.")).catch(()=>{ta.select();toast("Code sélectionné : copiez-le manuellement.")})}catch(err){ta.select();toast("Code sélectionné : copiez-le manuellement.")}break}
+    case "restore":{readCode(document.getElementById("rs").value).then(o=>{if(!o||!Object.keys(o.cards).length)throw 0;S=o;S.upd=Date.now();save();codeText="";sess=null;mode="home";toast("Progression restaurée.");viewSettings()}).catch(()=>toast("Code invalide ou incomplet."));break}
+    case "reset":if(!resetArm){resetArm=true;viewSettings()}else{S=DEF();save();resetArm=false;codeText="";sess=null;mode="home";toast("Progression effacée.");viewSettings()}break;
+  }
+});
+document.addEventListener("input",e=>{if(e.target.id==="dict"&&qz)qz.typed=e.target.value});
+document.addEventListener("keydown",e=>{
+  if(e.target&&e.target.tagName==="INPUT"){if(e.key==="Enter"&&qz&&qz.type==="dict"&&qz.ans===null){e.preventDefault();V.querySelector('[data-act="qcheck"]')&&V.querySelector('[data-act="qcheck"]').click()}return}
+  if(tab==="home"&&mode==="session"&&sess&&sess.q.length){
+    const it=sess.q[0];
+    if(it.kind==="intro"){if(e.key===" "||e.key==="Enter"){e.preventDefault();V.querySelector('[data-act="intro"]').click()}return}
+    if(!sess.flip&&(e.key===" "||e.key==="Enter")){e.preventDefault();V.querySelector('[data-act="show"]').click()}
+    else if(sess.flip&&"1234".indexOf(e.key)>=0&&e.key){rate(+e.key)}
+  }else if(tab==="browse"){if(e.key==="ArrowRight")V.querySelector('[data-act="bnext"]').click();else if(e.key==="ArrowLeft")V.querySelector('[data-act="bprev"]').click();else if(e.key===" "){e.preventDefault();V.querySelector('[data-act="bflip"]').click()}}
+});
+/* ===================== DÉMARRAGE ===================== */
+rollDay();draw();initCloud();
+window.__app={CARDS,BYID,sched,ivl,dayNum,get S(){return S}};
+</script>
+<script>
+if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(function(){})}
+if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
+</script>
+</body>
+</html>

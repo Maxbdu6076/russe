@@ -1,0 +1,17 @@
+{
+  "name": "Apprendre le russe",
+  "short_name": "Русский",
+  "description": "Alphabet, mots du quotidien, grammaire et voix : apprenez le russe à votre rythme.",
+  "lang": "fr",
+  "start_url": "./app.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1c3ed1",
+  "theme_color": "#1c3ed1",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
