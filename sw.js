@@ -1,5 +1,8 @@
-/* Fonctionnement hors connexion : les pages sont gardées sur l'appareil puis mises à jour en arrière-plan. */
-const VERSION = "ru-v1";
+/* Fonctionnement hors connexion.
+   Les pages (index.html, app.html) : on essaie d'abord le réseau pour avoir la dernière version,
+   puis on retombe sur la copie gardée sur l'appareil si le réseau est absent ou lent.
+   Les autres fichiers (icônes…) : copie locale d'abord, mise à jour en arrière-plan. */
+const VERSION = "ru-v2";
 const FILES = ["./", "index.html", "app.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -17,14 +20,26 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
+  const isPage = req.mode === "navigate" || /\.html$/.test(new URL(req.url).pathname);
   e.respondWith(
-    caches.open(VERSION).then((cache) =>
-      cache.match(req, { ignoreSearch: true }).then((hit) => {
-        const net = fetch(req)
-          .then((res) => { if (res && res.ok) cache.put(req, res.clone()); return res; })
-          .catch(() => hit);
-        return hit || net;
-      })
-    )
+    caches.open(VERSION).then(async (cache) => {
+      const hit = await cache.match(req, { ignoreSearch: true });
+      if (isPage) {
+        try {
+          const res = await Promise.race([
+            fetch(req),
+            new Promise((_, no) => setTimeout(() => no(new Error("lent")), 4000)),
+          ]);
+          if (res && res.ok) cache.put(req, res.clone());
+          return res;
+        } catch (err) {
+          return hit || fetch(req);
+        }
+      }
+      const net = fetch(req)
+        .then((res) => { if (res && res.ok) cache.put(req, res.clone()); return res; })
+        .catch(() => hit);
+      return hit || net;
+    })
   );
 });
