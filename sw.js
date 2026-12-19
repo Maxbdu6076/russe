@@ -2,7 +2,7 @@
    Les pages (index.html, app.html) : on essaie d'abord le réseau pour avoir la dernière version,
    puis on retombe sur la copie gardée sur l'appareil si le réseau est absent ou lent.
    Les autres fichiers (icônes…) : copie locale d'abord, mise à jour en arrière-plan. */
-const VERSION = "ru-v3";
+const VERSION = "ru-v4";
 const FILES = ["./", "index.html", "app.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
