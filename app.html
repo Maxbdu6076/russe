@@ -584,6 +584,14 @@ body.lg{--g-sheet:rgba(255,255,255,.70)}
 
 #chalin::placeholder{text-transform:none}
 
+.newsl{margin:0;padding-left:1.15em;line-height:1.45}
+.newsl li{margin:0 0 5px}
+#updbar{position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top));z-index:40;max-width:540px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;border-radius:18px;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 8px 28px rgba(20,30,90,.25),inset 0 1px 0 rgba(255,255,255,.8);font-weight:600;font-size:.9rem;color:#1a2250}
+#updbar span{flex:1}
+#updbar .btn.sm{padding:7px 12px;font-size:.85rem;min-height:0;width:auto}
+#updbar .x{width:30px;height:30px;border:0;background:transparent;display:grid;place-items:center;color:inherit;border-radius:50%}
+@media (prefers-color-scheme:dark){#updbar{background:rgba(30,36,70,.85);color:#e8ecff}}
+
 </style>
 </head>
 <body>
@@ -1600,7 +1608,7 @@ function streakHead(){
   else{st.classList.remove("risk");const on=n>0&&S.streak.last>=dayNum()-1;st.innerHTML=on?flameIcon(20,n,false)+n:"";st.title=on?"Série en cours : "+n+" jour"+(n>1?"s":""):"";st.setAttribute("aria-label",on?"Série de "+n+" jours":"Mes flammes")}
 }
 function draw(){
-  if(typeof lsGuard==="function"){lsGuard();txGuard()}
+  if(typeof lsGuard==="function"){lsGuard();txGuard();newsGuard()}
   flameCheck();applyGlass();
   const cur=TABMAP[tab]||"home";
   document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-current",String(b.dataset.tab===cur)));
@@ -3295,13 +3303,13 @@ function viewText(){
 async function txPlayAll(){
   if(tx.playing){txStop();viewText();return}
   const tok=++txTok;tx.playing=true;viewText();
-  for(let i=0;i<tx.t.s.length&&tok===txTok;i++){
+  for(let i=0;tok===txTok&&tx&&i<tx.t.s.length;i++){
     tx.now=i;txMark();
     const ok=await speak(plainRu(tx.t.s[i].ru),1);
-    if(!ok||tok!==txTok)break;
+    if(!ok||tok!==txTok||!tx)break;
     await lsSleep(500,tok);
   }
-  if(tok===txTok){tx.playing=false;tx.now=-1;viewText()}
+  if(tok===txTok&&tx){tx.playing=false;tx.now=-1;viewText()}
 }
 function txMark(){
   document.querySelectorAll(".txs").forEach((e,i)=>e.classList.toggle("now",i===tx.now));
@@ -3526,6 +3534,89 @@ function backupAct(a,b){
 }
 NEWV.backup=viewBackup;
 
+/* ===================== NOUVEAUTÉS ET MISE À JOUR ===================== */
+/* À chaque nouvelle version : changer APP_VER, ajouter une entrée en tête de NEWS, et mettre la même version dans version.json. */
+const APP_VER="2026.12.29";
+const NEWS=[
+  {v:"2026.12.29",d:"29 décembre 2026",t:"Entraînement, textes et défis",items:[
+    "Un nouvel aspect « Liquid Glass » : surfaces translucides et reflets.",
+    "Où est l'accent ? : touchez la voyelle accentuée du mot.",
+    "Dictée : écoutez une phrase et écrivez-la en russe.",
+    "Conjugaison et cas : 120 phrases à trous avec la règle en français.",
+    "Réviser mes points faibles : une séance faite avec ce que vous ratez.",
+    "Mes mots : ajoutez vos propres mots, avec accent et prononciation.",
+    "Mode écoute : les mots se disent seuls, sans toucher l'écran.",
+    "Petits textes : 8 courts textes, touchez un mot pour son sens.",
+    "Succès, défis de la semaine et tenues de l'ours.",
+    "Défi entre amis : les mêmes 10 questions avec un code.",
+    "Sauvegarde en fichier et rappel quotidien dans le calendrier.",
+    "Cette fenêtre : elle s'affiche après chaque mise à jour."
+  ]},
+  {v:"2026.12.19",d:"19 décembre 2026",t:"Le livre, la cursive et la prononciation",items:[
+    "Le livre « Поехали ! » : 30 leçons et 3 révisions dans le parcours.",
+    "Les lettres cursives, avec tracé animé et tracé au doigt.",
+    "Le coin prononciation : enregistrez-vous et comparez.",
+    "Des flammes améliorées : boucliers et rattrapage d'un jour manqué.",
+    "Des statistiques dans Plus."
+  ]}
+];
+let newsDone=false,newsLast=0,newsRemote=null,updHidden=false;
+const hasProgress=()=>S&&(Object.keys(S.cards||{}).length>0||Object.keys(S.hist||{}).length>0);
+function newsSheet(){
+  const n=NEWS[0],top=n.items.slice(0,5),more=n.items.length-top.length;
+  return '<div style="display:flex;justify-content:center">'+bear("happy",84)+'</div><h3 style="text-align:center;margin:6px 0 2px">Nouveautés</h3><p class="muted" style="text-align:center;margin:0 0 10px">Version du '+esc(n.d)+'</p>'+
+    '<ul class="newsl">'+top.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>'+
+    (more>0?'<p style="margin:8px 0 0"><button class="link" data-act="newsopen">Voir les '+more+' autres nouveautés</button></p>':'')+
+    '<button class="btn main" data-act="newsok" style="width:100%;margin-top:12px">C\'est parti</button>';
+}
+function newsGuard(){
+  try{
+    if(newsDone||!S||!S.set)return;
+    if(S.set.seenV===APP_VER){newsDone=true;return}
+    if(!hasProgress()){S.set.seenV=APP_VER;save();newsDone=true;return}
+    if(ig||sess||mode==="session")return;
+    newsDone=true;
+    setTimeout(()=>{if(!ig&&!sess)openSheet(newsSheet())},700);
+  }catch(e){}
+}
+function newsOk(){S.set.seenV=APP_VER;save();closeSheet()}
+/* ----- une version plus récente existe-t-elle ? (nécessite le fichier version.json sur le site) ----- */
+async function checkRemote(force){
+  try{
+    if(!/^https?:$/.test(location.protocol))return;
+    const t=Date.now();if(!force&&t-newsLast<20*60000)return;newsLast=t;
+    const r=await fetch("version.json?t="+t,{cache:"no-store"});if(!r.ok)return;
+    const o=await r.json();if(!o||typeof o.v!=="string"||!o.v)return;
+    if(o.v!==APP_VER){newsRemote=o;showUpd()}else{newsRemote=null;hideUpd()}
+  }catch(e){}
+}
+function showUpd(){
+  if(updHidden||document.getElementById("updbar"))return;
+  const d=document.createElement("div");d.id="updbar";d.setAttribute("role","status");
+  d.innerHTML='<span>Une nouvelle version est disponible.</span><button class="btn main sm" data-upd="go">Mettre à jour</button><button class="x" data-upd="no" aria-label="Plus tard">'+ic("x")+'</button>';
+  d.addEventListener("click",e=>{
+    const b=e.target.closest("[data-upd]");if(!b)return;
+    if(b.dataset.upd==="go"){try{save()}catch(x){}location.reload()}else{updHidden=true;hideUpd()}
+  });
+  document.body.appendChild(d);
+}
+function hideUpd(){const d=document.getElementById("updbar");if(d)d.remove()}
+setTimeout(()=>checkRemote(true),2500);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkRemote(false)});
+function viewNews(){
+  V.innerHTML='<button class="link" data-act="gomore">‹ Plus</button><h2 class="t" style="margin-top:0">Nouveautés</h2>'+
+    NEWS.map(n=>'<div class="box"><h2>'+esc(n.t)+'</h2><p class="muted" style="margin:0 0 8px">Version du '+esc(n.d)+'</p><ul class="newsl">'+n.items.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></div>').join("")+
+    '<p class="muted" style="font-size:.82rem">Version installée : '+esc(APP_VER)+'. Quand une nouvelle version existe, un bandeau vous le dit à l\'ouverture.</p>';
+}
+function newsAct(a,b){
+  switch(a){
+    case "newsok":newsOk();return true;
+    case "newsopen":closeSheet();tab="news";draw();return true;
+  }
+  return false;
+}
+NEWV.news=viewNews;Object.assign(TABMAP,{news:"more"});
+
 /* ===================== STATISTIQUES ===================== */
 const DOW=["D","L","M","M","J","V","S"];
 const dowOf=d=>new Date(Date.UTC(1970,0,1)+d*DAY).getUTCDay();
@@ -3631,6 +3722,7 @@ function viewMore(){
     mItem("go","swords","Défi entre amis","Les mêmes 10 questions pour tous, grâce à un code",' data-t="chal"')+
     mItem("go","chart-column","Statistiques","Série, points, exactitude, progression par domaine",' data-t="stats"')+
     mItem("go","layers","Cartes libres","Parcourir les paquets sans calendrier",' data-t="browse"')+
+    mItem("go","sparkles","Nouveautés","Ce qui a changé depuis les dernières versions",' data-t="news"')+
     mItem("go","lightbulb","Méthode","Ce que dit la recherche sur l\'apprentissage",' data-t="method"')+
     mItem("go","download","Sauvegarde et rappel","Fichier de sauvegarde, rappel quotidien dans le calendrier",' data-t="backup"')+
     mItem("go","settings","Réglages et sauvegarde","Voix, nouvelles cartes, code de sauvegarde",' data-t="settings"')+
@@ -3659,7 +3751,7 @@ function viewSettings(){
     '<div class="box"><h2>Apparence</h2>'+sw("glass",glassOn(),"Effet Liquid Glass","Verre translucide, reflets, barre du bas flottante. À couper si votre appareil est lent."+((window.matchMedia&&matchMedia("(prefers-reduced-transparency: reduce)").matches)?" Votre appareil demande de réduire la transparence : l\'effet est coupé.":""))+'</div>');
 }
 function extraAct(a,b,e){
-  if(bookAct(a,b)||curAct(a,b)||pronAct(a,b)||trainAct(a,b)||myAct(a,b)||txAct(a,b)||goalAct(a,b)||backupAct(a,b))return;
+  if(bookAct(a,b)||curAct(a,b)||pronAct(a,b)||trainAct(a,b)||myAct(a,b)||txAct(a,b)||goalAct(a,b)||backupAct(a,b)||newsAct(a,b))return;
   switch(a){
     case "setgoal":S.set.goal=+b.dataset.v;save();viewSettings();break;
     case "glass":S.set.glass=S.set.glass===false;save();applyGlass();lensSync();viewSettings();break;
